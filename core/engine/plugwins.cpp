@@ -87,6 +87,7 @@ PluginWindows::OneP PluginWindows::make(const std::string &id, Pages::Want w, On
       emit(x, "blur");
       if (x->o["hideOnBlur"].is(true) && x->shown) shows(x, false);
     } else if (what == "draw" && x->draws && x->n) { // the pointer on what it drew
+      if (m["k"].is("measured")) return emit(x, "measured", Json{{"n", m["n"]}, {"wide", m["wide"]}});
       if (!m["k"].is("drop")) {
         Json e{{"type", m["k"]}};
         for (const auto &[k, v] : m.map()) if (k != "e" && k != "id" && k != "k") e.set(k, v);
@@ -109,7 +110,7 @@ PluginWindows::OneP PluginWindows::find(const std::string &id, int n) const {
 }
 void PluginWindows::emit(const OneP &x, const char *name, const Json &v) {
   Json l = Json::List{x->n, name};
-  if (!strcmp(name, "message") || !strcmp(name, "drop") || !strcmp(name, "pointer")) l.push(v);
+  if (!strcmp(name, "message") || !strcmp(name, "drop") || !strcmp(name, "pointer") || !strcmp(name, "measured")) l.push(v);
   h_.said(x->id, l);
 }
 void PluginWindows::tell(const OneP &x, const char *channel, const Json &v) {
@@ -301,6 +302,7 @@ void PluginWindows::act(const std::string &id, const Json &m) {
   }
   const std::string &a = m["a"].s();
   if (x->draws && a == "draw") x->win->draw(m["list"]);
+  else if (x->draws && a == "measure") x->win->measure(m["q"], m["list"]);
   else if (x->draws && a == "image") x->win->image(m["name"].s(), m["data"]);
   else if (a == "send") tell(x, "plugin-msg", m["msg"]);
   else if (a == "close") gone(x);

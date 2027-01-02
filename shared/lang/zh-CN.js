@@ -736,6 +736,7 @@
   "Join every device automatically": "自动连接所有设备",
   "Joining": "连接方式",
   "Joining {ssid}…": "正在加入{ssid}…",
+  "Hide bar": "隐藏工具栏",
   "Keep on top": "窗口置顶",
   "Wake and unlock the phone to open this app.": "唤醒并解锁手机以打开此应用。",
   "Keep phone screen off while using apps": "使用应用时保持手机屏幕关闭",

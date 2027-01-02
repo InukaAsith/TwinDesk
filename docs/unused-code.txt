@@ -1,6 +1,6 @@
 # Written by tools/unused.js. The old app's code that TwinDesk 4 doesn't use; it stays where it is until the old app has its own branch.
 # The tests in core/ still compare with much of it: point them at that branch before anything here goes.
-# In use: 377 files (367 by the native programs and their pages, the rest by the phone apps and the installers).
+# In use: 379 files (369 by the native programs and their pages, the rest by the phone apps and the installers).
 
 # Unused: 0 files, 0 lines
 

@@ -107,6 +107,7 @@ AppWeb::AppWeb(AppPart part, Hooks h) : p_(std::move(part)), h_(std::move(h)) {
   w.camFrame = [this](std::string b) { if (AppCam *c = h_.cam()) c->webFrame(std::move(b)); }; // on the pictures' thread: the camera goes after this
   w.camPreview = [this](const std::string &j) { if (AppCam *c = h_.cam()) c->webPreview(j); };
   w.extend = h_.extend, w.share = h_.share;
+  w.hub.tailIce = h_.tailIce;
   w.hub.smb = [this] { return h_.smb(host_ ? hub().host() : ""); };
   w.wayland = wayland();
 #ifndef __APPLE__

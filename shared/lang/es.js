@@ -730,6 +730,7 @@
   "Join every device automatically": "Unir todos los dispositivos automáticamente",
   "Joining": "Uniéndose",
   "Joining {ssid}…": "Uniéndose a {ssid}…",
+  "Hide bar": "Ocultar barra",
   "Keep on top": "Mantener encima",
   "Wake and unlock the phone to open this app.": "Desbloquea el teléfono para abrir esta app.",
   "Keep phone screen off while using apps": "Mantener la pantalla del teléfono apagada al usar apps",

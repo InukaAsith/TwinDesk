@@ -232,25 +232,26 @@
   const mark = (row, dev) => { if (isBle(dev)) row.classList.add('by-ble'); return row; };
 
   // ---- the page's Tailscale section ----
-  function tailscale() {
+  // other: what its last step does on another page (shared/ui-webshare.js): {title, hint, button, open(), show(state)}.
+  function tailscale(other = null) {
     if (!UI.iphone) return null;
     const { line } = UI.iphone.parts;
     const one = line('globe', t('This computer on Tailscale'));
     const two = line('devices', t('The other device'));
-    const three = line('link', t('Connect device'));
+    const three = line(other ? 'system' : 'link', other ? other.title : t('Connect device'));
     const act = (l, ...b) => l.el.insertBefore(el('span', { class: 'cx-act' }, b), l.el.lastChild);
     const get = UI.button(t('Get Tailscale'), () => UI.api.openLink('tailscale'), 'small primary');
     const copy = UI.button(t('Copy'), () => UI.api.copyText(tail(UI.state)[0] || ''), 'small');
-    const go = UI.button(t('Connect device'), () => open('tail'), 'small');
+    const go = UI.button(other ? other.button : t('Connect device'), other ? other.open : () => open('tail'), 'small');
     act(one, get, copy);
     act(three, go);
     two.set('off', t('Install Tailscale there too, and sign in to the same account.'));
-    three.set('off', t('A phone scans the QR code. For a computer, type its Tailscale address.'));
+    three.set('off', other ? other.hint : t('A phone scans the QR code. For a computer, type its Tailscale address.'));
     const sw = UI.switch((v) => UI.api.setNet({ tailscale: v }), { label: t('Connect through Tailscale') });
     const row = UI.row(t('Connect through Tailscale'), '', [sw]);
-    const steps = UI.card(t('How to set it up'), [el('div', { class: 'dr-list cx-steps' }, [one.el, two.el, three.el])]);
+    const steps = UI.card(t('How to set it up'), [el('div', { class: 'dr-list cx-steps' }, [one.el, two.el, three.el])], { cls: 'keep-on' });
     return {
-      cards: [UI.card('', [row]), steps],
+      cards: [UI.card('', [row], { cls: 'keep-on' }), steps],
       update(s) {
         const mine = tail(s), on = tailOn(s);
         sw.set(on);
@@ -259,6 +260,7 @@
         get.hidden = mine.length > 0;
         copy.hidden = !mine.length;
         go.disabled = !mine.length || !on;
+        if (other) three.el.hidden = !other.show(s);
       },
     };
   }

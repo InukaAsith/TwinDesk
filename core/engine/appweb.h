@@ -39,6 +39,7 @@ public:
     std::optional<WebHost::Extend> extend;
     std::optional<WebHost::Share> share;  // the shared folder
     std::function<Flick *()> flick;       // null: it's off
+    std::function<Json(const std::string &ip, const std::string &name)> tailIce;
     std::function<Json(const std::string &host)> smb; // for a phone's Files app
     std::string tdscreen, tdsound;
     DevLocal *local = nullptr;

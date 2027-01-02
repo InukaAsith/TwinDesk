@@ -34,7 +34,7 @@ set e=%e% iphonebt
 set e=%e% phonemanage
 set e=%e% phonekey
 set e=%e% rezume rzlive rzshelf apprezume
-set e=%e% sysapps appsysapps
+set e=%e% sysapps appsysapps appkeep phoneterm pty_win
 set e=%e% meshmgr appmeshmgr
 set e=%e% appmac appmacdrag
 set e=%e% flick appflick wallpaper appprogress fileshelf appshelf zipstream qrshare filemenu apphand
@@ -83,7 +83,7 @@ for %%f in (phonemanage) do set list=!list! test\%%f.cpp
 for %%f in (phonekey) do set list=!list! test\%%f.cpp
 for %%f in (rezume) do set list=!list! test\%%f.cpp
 for %%f in (rzpick) do set list=!list! test\%%f.cpp
-for %%f in (sysapps) do set list=!list! test\%%f.cpp
+for %%f in (sysapps phoneterm) do set list=!list! test\%%f.cpp
 for %%f in (flick fileshelf qrshare) do set list=!list! test\%%f.cpp
 for %%f in (meshmgr) do set list=!list! test\%%f.cpp
 for %%f in (alerts smb phonepicture webhost unlocks fullkvm iossign drive phonebackup phoneout tether phonenet foldershare phonesave phonemount cameras wired iosmesh airplay airplayhost chats debug debugdesk history searchindex ancs binmode board callaudio clip clipone deck deckagents deckhere deckmodel decksys dragging fclip finder guest host input joined json keeper keeping keys lane layout layoutsync localapi meshhost meshmover meshpair mover netwifi obs notifs pairing pairsync pcscreen pcwifi plugmodel queueing phoneapps phonebridge phonehub phonekvm phoneview radio receiving remoteinput safe sender sending solo sound soundmesh turn updates appwindows front spaces tray pads plughost plugins webhub) do set list=!list! test\%%f.cpp
@@ -148,7 +148,7 @@ for %%p in (rezume:rezume) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (
 for %%p in (rzpick:rzpick) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (
   link /nologo /MANIFEST:NO /OUT:out\%%b-test.exe out\t\%%a.obj out\t\binmode.obj out\engine.res out\engine.lib %libs% || exit /b 1
 )
-for %%p in (sysapps:sysapps) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (
+for %%p in (sysapps:sysapps phoneterm:phoneterm) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (
   link /nologo /MANIFEST:NO /OUT:out\%%b-test.exe out\t\%%a.obj out\t\binmode.obj out\engine.res out\engine.lib %libs% || exit /b 1
 )
 for %%p in (flick:flick fileshelf:fileshelf qrshare:qrshare) do for /f "tokens=1,2 delims=:" %%a in ("%%p") do (

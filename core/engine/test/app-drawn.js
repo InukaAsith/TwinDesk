@@ -12,7 +12,7 @@ fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ rev: 99, app
 fs.writeFileSync(path.join(plugin, 'twindesk-plugin.json'), JSON.stringify({ id: 'paint', name: 'Paint', version: '1.0.0', description: 'For a test.', author: 'TwinDesk', license: 'GPL-3.0', engines: { api: 1 }, main: 'main.js', wants: ['window', 'files'] }));
 const RED = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP8zwACTGCSAQANHQEDgslx/wAAAABJRU5ErkJggg==';
 fs.writeFileSync(path.join(plugin, 'main.js'), `exports.activate = (ctx) => {
-  ctx.log('draws ' + ctx.window.draws);
+  ctx.log('draws ' + (ctx.window.draws && ctx.window.lens));
   const win = ctx.window.open({ draw: true, at: { x: 100, y: 100 }, width: 400, height: 200, over: true, focusable: false, focus: false });
   win.image('red', '${RED}');
   win.draw([
@@ -25,12 +25,14 @@ fs.writeFileSync(path.join(plugin, 'main.js'), `exports.activate = (ctx) => {
     { image: 'red', box: [300, 20, 40, 40], round: 20 },
     { text: 'A long line of text that is far too wide for its box', box: [20, 90, 120, 20], size: 14, weight: 600, fill: '#ffffff' },
     { reel: [[{ box: [200, 90, 40, 40], fill: '#ffffff' }], [{ box: [260, 90, 40, 40], fill: '#ffffff' }]], ms: 400, name: 'r' },
+    { lens: 'red', box: [340, 90, 40, 40], of: [300, 50, 120, 120], tint: '#0000ff80', light: 0, melt: ['top', 0.2, 0.6] }, { lens: 'none', box: [0, 0, 400, 200], of: [0, 0, 1, 1] }, { lens: 'red', box: [0, 0, 400, 200] },
     { nonsense: true }, null, { path: 'hello', fill: '#fff' }, { box: 'no', fill: 3 },
   ]);
   try { win.image('bad', '/etc/passwd'); ctx.log('bad: taken'); } catch (e) { ctx.log('bad: ' + e.message); }
   win.on('pointer', (e) => ctx.log('pointer ' + JSON.stringify(e)));
   win.on('drop', (l) => ctx.log('drop ' + JSON.stringify(l)));
   win.on('shown', () => ctx.log('shown'));
+  win.measure([{ text: 'Hello', size: 20 }, { text: 'Hello', size: 40 }, { text: 'Hello Hello', size: 20 }, { text: '' }, { text: '1111', size: 20, even: true }, { text: '8888', size: 20, even: true }]).then((l) => ctx.log('wide ' + JSON.stringify(l)));
 };`);
 const env = { HOME: home, XDG_CACHE_HOME: home, XDG_RUNTIME_DIR: home, TWINDESK_SHELL_QUIET: '1', DISPLAY: D, GDK_BACKEND: 'x11', WAYLAND_DISPLAY: '', XDG_SESSION_TYPE: 'x11', DBUS_SESSION_BUS_ADDRESS: 'unix:path=/nowhere', LIBGL_ALWAYS_SOFTWARE: '1' };
 const run = (c, ...a) => cp.spawnSync(c, a, { env: { ...process.env, ...env }, maxBuffer: 64 << 20 }), start = (c, ...a) => { const p = cp.spawn(c, a, { env: { ...process.env, ...env }, stdio: 'ignore' }); procs.push(p); return p; };
@@ -60,6 +62,7 @@ const X = (...a) => run('xdotool', ...a.map(String));
   await p.ask('plugins', { do: 'set', id: 'paint', on: true });
   const said = (re) => (w.log.match(new RegExp(re, 'g')) || []).length, heard = (what, re) => until(what, () => said(re), 5000).then(() => ok(what, true), () => ok(what, false));
   await heard('it is known', 'draws true'); await heard('it shows', '\\bshown'); await heard('only a picture itself is taken', 'bad: image: a name');
+  await heard('how wide a text is', 'wide \\['); { const l = JSON.parse(w.log.match(/wide (\[[^\]]*\])/)[1]); ok('twice as large is twice as wide, and digits are all as wide', l.length === 6 && l[0] > 30 && l[0] < 80 && Math.abs(l[1] - 2 * l[0]) < 3 && l[2] > 2 * l[0] && l[3] === 0 && l[4] === l[5], l.join()); }
   await sleep(600);
   let at = shot(); if (process.env.SHOT) run('import', '-window', 'root', '-crop', '420x220+90+90', process.env.SHOT);
   const is = (what, x, y, c) => ok(what, like(at(x, y), c), at(x, y).join());
@@ -67,6 +70,7 @@ const X = (...a) => run('xdotool', ...a.map(String));
   is('colours along a line, its left', 84, 40, [230, 0, 25]); is('its right', 116, 40, [25, 0, 230]); is('colours outwards', 160, 40, [250, 250, 250]);
   is('moved and clipped', 210, 40, [255, 255, 0]); is('what is cut off', 230, 40, [16, 32, 64]); is('a line of arcs and curves', 280, 40, [255, 0, 255]);
   is('a picture', 320, 40, [255, 0, 0]); is('with round corners', 302, 22, [16, 32, 64]);
+  is('through glass, with its tint', 360, 124, [127, 0, 128]); is('out of black', 360, 92, [0, 0, 0]);
   let n = 0, beyond = 0; for (let y = 90; y < 110; y++) for (let x = 20; x < 200; x++) if (at(x, y)[0] > 150) x < 141 ? n++ : beyond++; ok('text, cut where it ends', n > 100 && !beyond, `${n} and ${beyond} dots`);
   const turns = new Set(); for (let i = 0; i < 8; i++) { at = shot(); turns.add(at(220, 110)[0] > 200 ? 'a' : at(280, 110)[0] > 200 ? 'b' : '?'); await sleep(170); } ok('pictures that turn by themselves', [...turns].sort().join('') === 'ab', [...turns].join());
   X('mousemove', 150, 150); await heard('the pointer comes', 'pointer {"type":"enter","x":50,"y":50}');

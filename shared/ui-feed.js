@@ -22,6 +22,7 @@
     copy: 'M7 7h9.5v9.5H7z M13 7V3.5H3.5V13H7',
     open: 'M11 3.5h5.5V9 M16.5 3.5 9 11 M14 12v4.5H3.5V6H8',
     clear: 'M7 5.5h10 M5 10h10 M3 14.5h10', // Android's Clear all: three lines, each further in
+    trash: 'M4 5.5h12 M8 5.5V3.5h4v2 M5.5 5.5l.7 11h7.6l.7-11 M8.5 8.5v5 M11.5 8.5v5',
     pin: 'M7.5 3h5 M8.5 3v5L5.5 11h9l-3-3V3 M10 11v6',
   };
   const svg = (name) => {
@@ -37,6 +38,66 @@
     b.onclick = (e) => { e.stopPropagation(); fn(); };
     return b;
   };
+  // A row swept aside, either way, goes: a finger, a pen, two fingers on a touchpad; the mouse too where its text isn't to be
+  // selected. hold(on): the list stays as it is meanwhile.
+  function swipe(row, { mouse, hold, gone }) {
+    let from = null, dx = 0, over = false, rolled = null;
+    const put = (x) => {
+      dx = x;
+      row.style.transform = x ? `translateX(${x}px)` : '';
+      row.style.opacity = x ? String(Math.max(0.25, 1 - Math.abs(x) / row.offsetWidth)) : '';
+    };
+    const begin = () => { over = true; row.classList.add('nf-swiping'); hold(true); };
+    const end = (fling) => {
+      if (!over) return;
+      over = false;
+      row.classList.remove('nf-swiping');
+      if (Math.abs(dx) < Math.min(row.offsetWidth * 0.35, 160) && !(fling && Math.abs(dx) > 40)) { put(0); hold(false); return; }
+      leave(row, Math.sign(dx)).then(() => { gone(); hold(false); });
+    };
+    row.addEventListener('pointerdown', (e) => {
+      if (e.button || (e.pointerType === 'mouse' && !mouse) || e.target.closest('button, a')) return;
+      from = { x: e.clientX, y: e.clientY, at: e.timeStamp, id: e.pointerId };
+    });
+    row.addEventListener('pointermove', (e) => {
+      if (!from || e.pointerId !== from.id) return;
+      const x = e.clientX - from.x, y = e.clientY - from.y;
+      if (!over) {
+        if (Math.abs(y) > 10 && Math.abs(y) > Math.abs(x)) { from = null; return; }
+        if (Math.abs(x) < 8) return;
+        begin();
+        row.setPointerCapture(e.pointerId);
+      }
+      put(x);
+    });
+    const up = (e) => {
+      if (!from || e.pointerId !== from.id) return;
+      const fast = e.type === 'pointerup' && Math.abs(dx) / Math.max(1, e.timeStamp - from.at) > 0.6;
+      from = null;
+      if (e.type !== 'pointerup') put(0);
+      end(fast);
+    };
+    row.addEventListener('pointerup', up);
+    row.addEventListener('pointercancel', up);
+    row.addEventListener('wheel', (e) => {
+      if (from || row.classList.contains('nf-leaving') || (!over && Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.5) || !e.deltaX || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      if (!over) begin();
+      put(dx - e.deltaX);
+      clearTimeout(rolled);
+      rolled = setTimeout(() => end(false), 140);
+    }, { passive: false });
+  }
+  // Out at a side (0: where it is), and the others close up.
+  function leave(row, side) {
+    row.classList.add('nf-leaving');
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { row.remove(); return Promise.resolve(); }
+    const h = row.offsetHeight, was = row.style.transform || 'none', dim = row.style.opacity || 1;
+    return row.animate([{ transform: was, opacity: dim }, { transform: side ? `translateX(${side * 100}%)` : 'scale(.97)', opacity: 0 }], { duration: 140, easing: 'ease-out', fill: 'forwards' }).finished
+      .then(() => row.animate([{ height: `${h}px`, marginBottom: '0px' }, { height: '0px', paddingTop: 0, paddingBottom: 0, marginBottom: '-6px' }], { duration: 130, easing: 'ease-out', fill: 'forwards' }).finished)
+      .then(() => row.remove(), () => row.remove());
+  }
+
   // Multi-device: the mesh window (its MESH pill), whatever the grid knows yet.
   const mesh = () => !!document.querySelector('.app-name .mesh-pill:not(.portable-pill)');
 
@@ -268,6 +329,18 @@
     const time = (at) => new Date(at).toLocaleTimeString(I18n.locale || undefined, { hour: 'numeric', minute: '2-digit' });
     const clock = (at) => (UI.clock ? UI.clock(at) : new Date(at).toLocaleDateString());
 
+    // One of them away: its button, or swept aside. Only where the engine can (the native app).
+    const removable = () => !!(api.removeHistory && UI.state && UI.state.appTools);
+    let held = false;
+    function goes(row, acts, remove) {
+      if (!removable()) return;
+      const b = act('trash', t('Delete'), () => { held = true; leave(row, 0).then(() => { remove(); hold(false); }); });
+      b.classList.add('nf-del');
+      acts.append(b);
+      swipe(row, { mouse: o.kind !== 'clip', hold, gone: remove });
+    }
+    const hold = (on) => { held = on; if (!on && last) paint(last); };
+
     // What was copied, as a notification's row: every one as wide, an arrow for the way it went.
     function clipRow(h, i, s) {
       const out = h.dir === 'out';
@@ -290,6 +363,7 @@
         acts.append(p);
       }
       const b = el('div', { class: `nf-row${h.pinned ? ' pinned' : ''}` }, [ico, el('div', { class: 'nf-main' }, text), acts]);
+      goes(b, acts, () => api.removeHistory({ index: i, at: h.at }));
       // Double-click: copied again at once, as its Copy button does.
       if (!h.image || h.image.copy) b.ondblclick = (e) => { if (!e.target.closest('button')) { window.getSelection()?.removeAllRanges(); api.copyHistory(i); } };
       return b;
@@ -297,7 +371,8 @@
 
     // A notification as Windows' and macOS' own lists show one, not a chat bubble: the app's icon, the
     // app and the device, the time on the right, the title, the text below (three lines at most).
-    function notifRow(x, s, times) {
+    function notifRow(x, s, ids) {
+      const times = ids.length;
       const icons = (s.notifs && s.notifs.historyIcons) || {};
       const appName = x.appName || x.app || '';
       const ico = icons[x.app]
@@ -317,7 +392,9 @@
       const copy = [x.title, sub].filter(Boolean).join('\n');
       if (copy) acts.append(act('copy', t('Copy'), () => (api.copyText ? api.copyText(copy) : navigator.clipboard.writeText(copy).catch(() => {}))));
       if (o.open) { const b = o.open(x, s); if (b) acts.append(b); }
-      return el('div', { class: 'nf-row' }, [ico, el('div', { class: 'nf-main' }, text), acts]);
+      const row = el('div', { class: 'nf-row nf-note' }, [ico, el('div', { class: 'nf-main' }, text), acts]);
+      goes(row, acts, () => api.removeNotifs(ids));
+      return row;
     }
 
     // The same notification again (a calendar's reminder, an app that posts it anew): one row, the newest, ×n.
@@ -327,8 +404,8 @@
       for (const x of list) {
         const k = JSON.stringify([x.on || '', x.app || '', x.title || '', x.subtitle || '', x.body || '', new Date(x.at).toDateString()]);
         const had = seen.get(k);
-        if (had) { had.times++; continue; }
-        const e = { x, times: 1 };
+        if (had) { had.ids.push(x.id); continue; }
+        const e = { x, ids: [x.id] };
         seen.set(k, e);
         out.push(e);
       }
@@ -337,8 +414,9 @@
 
     let feedKey = '';
     function paint(s) {
+      if (held) return; // painted once it's let go of
       const items = o.kind === 'clip' ? ((s.clipboard && s.clipboard.history) || []) : ((s.notifs && s.notifs.history) || []);
-      const key = JSON.stringify([items.map((x) => [x.at, x.id, x.dir, x.from, x.on, !!x.pinned]), mesh(s)]);
+      const key = JSON.stringify([items.map((x) => [x.at, x.id, x.dir, x.from, x.on, !!x.pinned]), mesh(s), removable()]);
       if (key === feedKey) return;
       feedKey = key;
       empty.hidden = items.length > 0;
@@ -352,7 +430,7 @@
         nodes.push(row);
       };
       if (o.kind === 'clip') items.slice(0, 100).forEach((x, i) => add(x.at, clipRow(x, i, s)));
-      else for (const { x, times } of collapse(items.slice(0, 100))) add(x.at, notifRow(x, s, times));
+      else for (const { x, ids } of collapse(items.slice(0, 100))) add(x.at, notifRow(x, s, ids));
       rows.replaceChildren(...nodes);
       if (paint.first) scroll.scrollTop = 0;
       paint.first = false;

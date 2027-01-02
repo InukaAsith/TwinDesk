@@ -107,9 +107,10 @@
     let readyAt = 0;
     const adbImg = el('div', { class: 'im-qr', attrs: { role: 'img', 'aria-label': t('Wireless debugging QR code') } });
     const code = el('input', { type: 'text', class: 'im-code', placeholder: '123456', maxLength: 7, inputMode: 'numeric', autocomplete: 'off', spellcheck: false, attrs: { 'aria-label': t('Pairing code') } });
-    const pairBtn = UI.button(t('Pair'), () => { const c = code.value.replace(/\D/g, ''); if (c.length === 6) UI.api.phonePair({ code: c, where: '' }); }, 'primary');
-    code.onkeydown = (e) => { if (e.key === 'Enter') pairBtn.click(); };
-    const codeBox = el('div', { class: 'im-codebox' }, [el('span', { class: 'label', text: t('Pairing code') }), code, pairBtn]);
+    const pairBtn = UI.button(t('Pair'), () => { const c = code.value.replace(/\D/g, ''); if (c.length === 6) UI.api.phonePair({ code: c, where: where.value.trim() }); }, 'primary');
+    const where = el('input', { type: 'text', class: 'im-where', placeholder: t('Address:port (optional)'), autocomplete: 'off', spellcheck: false, attrs: { 'aria-label': t('Pairing address') } });
+    code.onkeydown = where.onkeydown = (e) => { if (e.key === 'Enter') pairBtn.click(); };
+    const codeBox = el('div', { class: 'im-codebox' }, [el('span', { class: 'label', text: t('Pairing code') }), code, where, pairBtn]);
     const adbOl = el('ol', { class: 'im-ol' });
     const swap = link('', () => { byCode = !byCode; if (byCode) stopQr(); paint(); if (byCode) code.focus(); });
     const adbView = el('div', { class: 'im-pair' }, [el('div', {}, [adbImg, codeBox]), el('div', { class: 'im-pair-text' }, [adbOl, swap])]);
@@ -282,6 +283,26 @@
     dlg.showModal();
     next.focus();
   }
+
+  // A phone that connects for the first time without wireless debugging: asked once, by itself. Later is fine: Set Up is on
+  // Home, Mirroring, Apps and Connection.
+  const ASKED = 'twindesk.adbAsked';
+  const asked = () => { try { return JSON.parse(localStorage.getItem(ASKED) || '[]'); } catch (_) { return []; } };
+  const known = (id) => { try { localStorage.setItem(ASKED, JSON.stringify([...asked().filter((x) => x !== id), id].slice(-50))); } catch (_) { /* this time only */ } };
+  let since = 0, who = '';
+  function offer() {
+    const s = UI.state;
+    if (!s || !onAndroid(s) || overBle(s)) { who = ''; return; }
+    const id = s.phone.connected.id, br = bridge(s);
+    if (who !== id) { who = id; since = Date.now(); }
+    if (open) return known(id); // the popup that connects it asks too
+    if (br.state === 'ready') return known(id);
+    if (!['needsPair', 'waitingWifi'].includes(br.state) || Date.now() - since < 4000) return undefined;
+    if (document.hidden || document.querySelector('dialog[open], .arrange-overlay') || asked().includes(id)) return undefined;
+    known(id);
+    return connect('adb');
+  }
+  setInterval(offer, 2000);
 
   UI.android = { connect };
 })();

@@ -523,20 +523,13 @@ public:
     store(false, [this](const std::string &e) {
       if (!e.empty()) return set("error", e);
       if (w_->win) {
-        std::string title;
         const auto p = peer();
-        for (const char c : p && !p->name.empty() ? p->name : std::string("TwinDesk")) if (!strchr("\"&|<>^", c)) title += c;
-        const std::string tool = w_->windows("ssh.exe");
-        if (!w_->sys.alone({"wt.exe", "--title", title, tool, alias_})) w_->sys.alone({"cmd.exe", "/c", "start", "", tool, alias_});
+        for (const Lines &c : terminalWays("win32", p && !p->name.empty() ? p->name : "TwinDesk", {w_->windows("ssh.exe"), alias_})) if (w_->sys.alone(c)) return;
         return;
       }
       w_->away([this]() -> Next {
-        // Best first, and what goes before the command to run.
-        static const std::vector<Lines> kTerminals = {
-          {"x-terminal-emulator", "-e"}, {"gnome-terminal", "--"}, {"kgx", "--"}, {"ptyxis", "--"}, {"konsole", "-e"},
-          {"xfce4-terminal", "-x"}, {"mate-terminal", "-x"}, {"tilix", "-e"}, {"kitty"}, {"alacritty", "-e"},
-          {"wezterm", "start", "--"}, {"foot"}, {"xterm", "-e"}};
-        for (const Lines &t : kTerminals) if (which(t[0], "/usr/bin:/bin")) return [this, t] { start(t); };
+        const auto ways = terminalWays("linux", "", {"ssh", alias_});
+        if (!ways.empty()) return [this, t = ways[0]] { start(t); };
         return [this] { message_ = "No terminal app found. Run ssh twindesk in any terminal.", changed(); };
       });
     });
@@ -563,10 +556,8 @@ private:
       send(Json{{"t", "ssh.key"}, {"pub", pub}});
     });
   }
-  void start(Lines t) {
-    const std::string app = t[0];
-    t.push_back("ssh"), t.push_back(alias_);
-    if (!w_->sys.alone(t)) message_ = "Couldn’t open " + app + ": it can’t be started", changed();
+  void start(const Lines &t) {
+    if (!w_->sys.alone(t)) message_ = "Couldn’t open " + t[0] + ": it can’t be started", changed();
   }
   bool ready() const override { return status_ == "ready"; }
   bool ble() const { // there's no address ssh can reach: the session runs through a pipe of ours
@@ -643,7 +634,7 @@ public:
 
   void open() override {
     if (!ready_) return;
-    w_->sys.run({"/usr/bin/osascript", "-e", "tell application \"Terminal\" to do script \"ssh " + alias_ + "\"", "-e", "tell application \"Terminal\" to activate"}, 0, [](const Firewall::Ran &) {});
+    w_->sys.run(terminalWays("darwin", "", {"ssh", alias_})[0], 0, [](const Firewall::Ran &) {});
   }
 
   Json view() const override { return Json{{"ready", ready_}, {"why", why_}, {"user", user_}, {"alias", ssh::kAlias}}; }
@@ -1357,6 +1348,35 @@ Json Terminals::mesh() const {
     asks.push(Json{{"id", a["id"]}, {"name", name.empty() ? short8(a["id"].s()) : name}, {"at", a["at"]}});
   }
   return Json{{"me", Json{{"id", h.id}, {"name", h.name}, {"nick", names_->nick(h.id)}, {"alias", names_->alias(h.id, h.name)}}}, {"devices", list}, {"asks", asks}};
+}
+
+bool ssh::answers(int port, int ms) { return td::answers(port, ms); }
+
+std::vector<std::vector<std::string>> terminalWays(const std::string &os, const std::string &title, const std::vector<std::string> &command) {
+  const auto with = [&](Lines l) { return l.insert(l.end(), command.begin(), command.end()), l; };
+  if (os == "win32") {
+    std::string name;
+    for (const char c : title) if (!strchr("\"&|<>^;", c)) name += c; // ; begins another tab there
+    return {with({"wt.exe", "--title", name}), with({"cmd.exe", "/c", "start", ""})};
+  }
+  if (os == "darwin") {
+    std::string line;
+    for (const std::string &x : command) {
+      const bool plain = !x.empty() && std::all_of(x.begin(), x.end(), [](char c) { return word(c) || strchr("-./:@", c); });
+      std::string q = x;
+      for (size_t at = 0; !plain && (at = q.find('\'', at)) != q.npos; at += 4) q.replace(at, 1, "'\\''");
+      line += (line.empty() ? "" : " ") + (plain ? x : "'" + q + "'");
+    }
+    std::string said;
+    for (const char c : line) said += c == '"' || c == '\\' ? std::string("\\") + c : std::string(1, c);
+    return {{"/usr/bin/osascript", "-e", "tell application \"Terminal\" to do script \"" + said + "\"", "-e", "tell application \"Terminal\" to activate"}};
+  }
+  static const std::vector<Lines> kTerminals = { // what goes before the command
+    {"x-terminal-emulator", "-e"}, {"gnome-terminal", "--"}, {"kgx", "--"}, {"ptyxis", "--"}, {"konsole", "-e"},
+    {"xfce4-terminal", "-x"}, {"mate-terminal", "-x"}, {"tilix", "-e"}, {"kitty"}, {"alacritty", "-e"},
+    {"wezterm", "start", "--"}, {"foot"}, {"xterm", "-e"}};
+  for (const Lines &t : kTerminals) if (which(t[0], "/usr/bin:/bin")) return {with(t)};
+  return {};
 }
 
 } // namespace td

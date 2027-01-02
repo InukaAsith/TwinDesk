@@ -64,7 +64,7 @@ Json ScreenLook::over(const std::function<std::string(const std::string &, const
   if (on || mac_) l.push(Json());
   if (on) button("stop", "Stop", false, !can);
   const std::string side = settings["bar"].s();
-  o.set("bar", Json{{"side", side.empty() ? "top" : side}, {"buttons", l}});
+  o.set("bar", Json{{"side", side.empty() ? "top" : side}, {"buttons", l}, {"hide", t("Hide bar", Json())}});
 
   if (mac_) o.set("mac", true);
 

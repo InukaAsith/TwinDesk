@@ -48,7 +48,7 @@ const shown = () => {
     const b = e[id]; if (b.hidden) continue;
     buttons.push(id.startsWith('sep') ? null : { id: id.slice(2), text: t({ extend: 'Extend', mirror: 'Mirror', fg: 'Frame generation', pin: 'Keep on top', full: 'Full screen', stop: 'Stop' }[id.slice(2)]), on: b.classList.contains('on'), off: !!b.disabled });
   }
-  const o = { wait, bar: { side: e.bar.dataset.side || 'top', buttons }, framegen: e['b-fg'].classList.contains('on') };
+  const o = { wait, bar: { side: e.bar.dataset.side || 'top', buttons, hide: t('Hide bar') }, framegen: e['b-fg'].classList.contains('on') };
   if (p.files) { const d = e['drop-status']; o.drop = { kind: d.className, text: d.textContent }; }
   return o;
 };

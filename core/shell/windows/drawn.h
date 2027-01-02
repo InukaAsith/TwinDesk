@@ -11,7 +11,7 @@ public:
   Drawn(HWND win, std::function<void(Json)> say);
   ~Drawn();
   Drawn(const Drawn &) = delete;
-  void on(const std::string &op, const Json &m); // win.draw, win.image
+  void on(const std::string &op, const Json &m); // win.draw, win.image, win.measure
   void seen(bool on);
   bool said(UINT m, WPARAM a, LPARAM b, LRESULT &r); // false: not one it has a use for
 

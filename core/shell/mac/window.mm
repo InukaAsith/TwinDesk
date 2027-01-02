@@ -488,7 +488,7 @@ bool Window::key(NSEvent *e) {
 // ---- the window ----
 
 void Window::on(const std::string &op, const Json &m, Json &out) {
-  if (op == "win.draw" || op == "win.image") { if (drawn_) drawn_->on(op, m); }
+  if (op == "win.draw" || op == "win.image" || op == "win.measure") { if (drawn_) drawn_->on(op, m); }
   else if (op == "win.js") js(m["code"].s());
   else if (op == "win.set") set(m["k"].s(), m["v"]);
   else if (op == "win.load") {
