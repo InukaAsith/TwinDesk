@@ -1,12 +1,12 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Cursor tab: share the pointer across the screen edge. Two direction cards, the
-// crossing map (shared/kvm-map-ui.js: drag the other computer where it is; either side can change it)
+// crossing map (shared/ui/kvm-map-ui.js: drag the other computer where it is; either side can change it)
 // and the live state below. Behaviour: kvm.js and windows-helper.
 'use strict';
 
 UI.tab({
   id: 'cursor',
-  for: ['computer', 'android', 'tv'], // iOS takes no mouse or keyboard from an app (shared/ui-kinds.js)
+  for: ['computer', 'android', 'tv'], // iOS takes no mouse or keyboard from an app (shared/ui/ui-kinds.js)
   order: 20,
   title: 'Mouse',
   color: 'linear-gradient(#ffb340, #ff9500)',
@@ -18,7 +18,7 @@ UI.tab({
   badge: (s) => (s.kvm.mouse && s.kvm.linked && !s.kvmState.paused ? 'on' : ''),
   build(body) {
     const { el, api } = UI;
-    const portals = typeof CursorPortalsUI !== "undefined" ? CursorPortalsUI.create() : null; // Cursor portals (shared/ui-cursor-portals.js)
+    const portals = typeof CursorPortalsUI !== "undefined" ? CursorPortalsUI.create() : null; // Cursor portals (shared/ui/ui-cursor-portals.js)
     const t = (...args) => I18n.t(...args);
     const set = (partial) => api.setKvm(partial);
     // kvm.layout says where the PC is seen from the Mac; the Mac is on the opposite side of the PC.

@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The window's look (General › Appearance), in the main process of each app: the style (Aether, the
-// default, saved as 'glass', or Simple; shared/ui-glass.css, ui-look.css), the theme (System, Light, Dark) and the accent colour.
+// default, saved as 'glass', or Simple; shared/ui/ui-glass.css, ui-look.css), the theme (System, Light, Dark) and the accent colour.
 // settings.ui.style, settings.ui.theme and settings.ui.accent (Aether and Simple); an empty accent
 // follows the system's accent colour (macOS and Windows; Linux has none to read: blue).
 // A local preference, never synchronized to another device.

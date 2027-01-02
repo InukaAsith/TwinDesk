@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The TV app's one object: discovery, the session (Link) and what it carries (Screen, Sound, Files, the
 // cursor and keyboard through InputService). To the computers this is a phone (os android) that says
-// caps ['tv'] in phone.info: they show it as a TV with only these pages (shared/ui-kinds.js).
+// caps ['tv'] in phone.info: they show it as a TV with only these pages (shared/ui/ui-kinds.js).
 //   Nothing runs while it isn't used: discovery only while the app is on screen or a session is up, the
 //   foreground service (TvService) only while connected, and a quiet session pings every five minutes.
 package com.twindesk.tv

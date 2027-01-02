@@ -2,7 +2,7 @@
 // Connection page (was Overview): this Mac's address and Connect by address on top, the computers
 // and phones nearby, pairing a phone with a QR code, the link itself, the phone's wireless debugging
 // and everything paired. The start page until something is connected; then Overview
-// (shared/ui-device-*.js) shows the device.
+// (shared/ui/ui-device-*.js) shows the device.
 'use strict';
 
 UI.tab({
@@ -89,17 +89,17 @@ UI.tab({
     const permRow = UI.row('', '', [UI.button(tr('Open General'), () => UI.goSection('general', 'Permissions'), 'small primary')], { literal: true });
     const permCard = UI.card('', [permRow]);
 
-    // ---- a connected phone's wireless debugging (shared/ui-adb.js) and pairing by QR code (shared/ui-qrpair.js) ----
+    // ---- a connected phone's wireless debugging (shared/ui/ui-adb.js) and pairing by QR code (shared/ui/ui-qrpair.js) ----
     const adb = UI.adbCard();
-    const tether = UI.tetherCard ? UI.tetherCard() : null; // Internet over USB (shared/ui-adb.js)
-    const phoneNet = UI.phoneNetCard ? UI.phoneNetCard() : null; // the phone's internet here (shared/ui-adb.js)
+    const tether = UI.tetherCard ? UI.tetherCard() : null; // Internet over USB (shared/ui/ui-adb.js)
+    const phoneNet = UI.phoneNetCard ? UI.phoneNetCard() : null; // the phone's internet here (shared/ui/ui-adb.js)
     const pairedList = el('div');
-    const webCard = UI.webConnCard ? UI.webConnCard() : null; // TwinDesk Web's paired devices (shared/ui-web.js)
+    const webCard = UI.webConnCard ? UI.webConnCard() : null; // TwinDesk Web's paired devices (shared/ui/ui-web.js)
     const returnRow = UI.row('', tr('Reconnecting…'), [UI.button(tr('Disconnect'), () => api.disconnectPhone(), 'small')], { literal: true });
     const returnCard = UI.card('', [returnRow]);
 
     const doctor = UI.connectionDoctor ? UI.connectionDoctor('mac') : null;
-    // Biometric unlock of the partner from this computer (shared/ui-meshmgr.js, shared/unlock-client.js).
+    // Biometric unlock of the partner from this computer (shared/ui/ui-meshmgr.js, shared/unlock-client.js).
     const unlockPeers = window.UnlockPeers ? UnlockPeers.create({ on: (v) => api.unlocker('on', v), unlock: (id) => api.unlocker('unlock', id) }) : null;
     const unlockCard = unlockPeers ? UI.card(I18n.t('Biometric unlock'), [unlockPeers.el]) : null;
     const lists = UI.connect.nearby({ top: [discRow], ble: [bleRow, bleList], actions: [refresh] }); // on the network, and over Bluetooth
@@ -122,7 +122,7 @@ UI.tab({
           ...(ancsPaired ? [ancsPaired.el] : []),
       ] },
       ...(tail ? [{ id: 'tailscale', title: tr('Tailscale'), cards: tail.cards }] : []),
-      // An Android phone's wireless debugging, a page of its own (shared/ui-adb.js; hidden, and its link with it,
+      // An Android phone's wireless debugging, a page of its own (shared/ui/ui-adb.js; hidden, and its link with it,
       // without a connected phone).
       { id: 'adb', title: tr('Wireless debugging'), cards: [adb.el] },
       { id: 'settings', title: tr('Settings'), cards: [

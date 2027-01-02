@@ -1,10 +1,10 @@
 // TwinDesk — Copyright (C) 2026 inukaasith, Erdoğan Yeşil. GPL-3.0, see LICENSE.
-// Tests for shared/sidebar-model.js: the sidebar's device tiles and the sections per device kind.
+// Tests for shared/ui/sidebar-model.js: the sidebar's device tiles and the sections per device kind.
 // Run with: node shared/test/sidebar-model.js
 'use strict';
 
 const assert = require('assert');
-const M = require('../sidebar-model.js');
+const M = require('../ui/sidebar-model.js');
 
 const peers = [
   { id: 'm', name: 'MacBook', os: 'mac', state: 'connected', connected: true, rtt: 4, selected: false },

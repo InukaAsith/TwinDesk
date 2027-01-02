@@ -6,7 +6,7 @@ until switched on, and off means as before: nothing is scanned, announced, sent,
 | Part | Phone (Kotlin) | Computer |
 |---|---|---|
 | Do Not Disturb | `Dnd.kt`, `PhoneInfo.kt`, `Calls.kt`, `Notifs.kt` | `shared/notifrules.js`, `shared/phonehub.js` (`quietCall`), `shared/callwin.js` |
-| Near or away | `Near.kt`, `NearRules.kt` (the logic, no Android in it), `NearCards.kt` | `shared/phonestate.js`, `shared/near.js` (loaded only while announcing), `shared/ui-near.js` |
+| Near or away | `Near.kt`, `NearRules.kt` (the logic, no Android in it), `NearCards.kt` | `shared/phonestate.js`, `shared/near.js` (loaded only while announcing), `shared/ui/ui-near.js` |
 | The announcement | | `windows-helper/src/Near.cs`, `linux-helper/src/ble.c`, `mac-helper/.../NearBeacon.swift` |
 | Lock when it moves away | | `shared/proximity-lock.js` and its prompt |
 | Contacts backup | `ContactsDump.kt`, `Hub.kt` | `shared/contacts-backup.js`, `shared/vcard.js` |

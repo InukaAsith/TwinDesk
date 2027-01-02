@@ -7,7 +7,7 @@
 
 UI.tab({
   id: 'apps',
-  for: ['computer'], // another computer's (shared/ui-kinds.js)
+  for: ['computer'], // another computer's (shared/ui/ui-kinds.js)
   order: 80,
   title: 'Apps',
   color: 'linear-gradient(#bf5af2, #5e5ce6)',
@@ -55,7 +55,7 @@ UI.tab({
       moveKeyRow,
     ]);
     const listCard = UI.card(t('Mac apps'), [UI.row(t('Search'), '', [filter]), grid, status], { actions: [refresh] });
-    const rezume = UI.rezumeCard ? UI.rezumeCard() : { el: UI.el('div', { hidden: true }), update() {} }; // the other computer's ReZume (shared/ui-rezume.js; not in Multi-device)
+    const rezume = UI.rezumeCard ? UI.rezumeCard() : { el: UI.el('div', { hidden: true }), update() {} }; // the other computer's ReZume (shared/ui/ui-rezume.js; not in Multi-device)
     UI.gearView(body, {
       top: [showRow, shareRow],
       main: [rezume.el, note, listCard],

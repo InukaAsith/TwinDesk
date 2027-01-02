@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Each control window loads every script its tabs need (#142: the Multi-device pages left out
-// shared/ui-look.js, so General threw on UI.themeRow and stayed blank). Reads each page's real
+// shared/ui/ui-look.js, so General threw on UI.themeRow and stayed blank). Reads each page's real
 // <script> list: every UI.name(…) one of them calls must be defined by one of them (the UI kit's
 // literal or a UI.name = …), and every api.name(…) General calls must be in that window's preload.
 'use strict';
@@ -20,7 +20,7 @@ function scripts(page) {
   const html = fs.readFileSync(file, 'utf8');
   const base = (html.match(/<base href="([^"]+)"/) || [])[1] || './';
   const dir = path.resolve(path.dirname(file), base);
-  // A module script (shared/modload.js data-src=…) counts as the script it loads: with every module on, all of them are there.
+  // A module script (shared/ui/modload.js data-src=…) counts as the script it loads: with every module on, all of them are there.
   return [...html.matchAll(/<script src="([^"]+)"(?: data-src="([^"]+)")?><\/script>/g)].map((m) => {
     const src = m[2] || m[1];
     const p = path.join(dir, src);

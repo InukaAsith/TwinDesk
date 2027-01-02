@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Each kind of device gets its own pages (shared/ui-kinds.js): the real Windows (or Linux) window,
+// Each kind of device gets its own pages (shared/ui/ui-kinds.js): the real Windows (or Linux) window,
 // both modes, with another computer, an Android phone, an iPhone and an iPad in session. Checks the
 // sidebar's pages for each, that Overview and Mirroring open the kind's own version (also when the
 // device changes with the page open), what each Overview shows, which way Camera starts, and that
@@ -193,7 +193,7 @@ async function testMode(mode) {
     await go('cursor'); await as('ios');
     assert.deepStrictEqual(await open(), ['ios-overview'], `${mode}: a page the iPhone has no version of: its Overview`);
 
-    // This computer's apps on the phone (shared/ui-apps-share.js): above an Android phone's apps, an iPad's
+    // This computer's apps on the phone (shared/ui/ui-apps-share.js): above an Android phone's apps, an iPad's
     // own page; not on Remote. Its options come with the switch; an app switched off is saved as hidden.
     const inPage = (id, code) => read(`((page) => { const row = (l) => [...page.querySelectorAll('.row')].find((r) => r.querySelector('.label').textContent === l); const shown = (l) => { const r = row(l); return !!r && r.getClientRects().length > 0; }; return ${code}; })(document.getElementById('page-${id}'))`);
     const sharing = (kind, on) => { state = session(kind); state.pcApps = { ...settings.pcApps, ...({}), allow: on, hidden: settings.pcApps.hidden, open: 2, sent: 2 }; push(); return delay(120); };

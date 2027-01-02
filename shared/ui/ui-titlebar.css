@@ -1,0 +1,276 @@
+/* TwinDesk — Custom Electron titlebar for Linux & Windows (shared/ui/ui-titlebar.css). */
+
+body.has-titlebar {
+  flex-direction: column;
+}
+
+#app-shell {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+#titlebar {
+  height: 38px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-left: 12px;
+  background: var(--sidebar);
+  -webkit-app-region: drag; --app-region: drag;
+  user-select: none;
+  position: relative;
+  z-index: 20;
+}
+
+.glass #titlebar {
+  background: linear-gradient(180deg, var(--sheen), transparent 60%), var(--frost);
+}
+
+/* The lines: the page's top edge always. The logo in the sidebar: the sidebar's own line goes on up to the window's edge.
+   In the bar: that part draws back and the horizontal one runs on across the sidebar. (--up: below, with the logo) */
+body.has-titlebar #content { border-top: 1px solid var(--line); }
+#titlebar::before, #titlebar::after { content: ''; position: absolute; background: var(--line); pointer-events: none; transition: transform .26s cubic-bezier(.3, .7, .2, 1); }
+#titlebar::before { inset-inline-start: 0; bottom: -1px; width: 219px; height: 1px; transform: scaleX(0); transform-origin: 100% 0; }
+#titlebar::after { inset-inline-start: 219px; top: 0; width: 1px; height: 100%; transform-origin: 0 100%; }
+html[dir="rtl"] #titlebar::before { transform-origin: 0 0; }
+@container style(--up: 1) {
+  #titlebar::before { transform: none; }
+  #titlebar::after { transform: scaleY(0); }
+}
+body.setup #titlebar::before { display: none; }
+
+/* TwinDesk's mark, name and pills head the sidebar. Once the list has scrolled a little they glide up, small, into the bar
+   (on the Mac, beside the window's buttons), and back when it's at the top again: always at one of the two, never between.
+   One element, no script or listener: the list's own scroll (scroll-timeline) turns --up to 1, and transform and opacity
+   make the way. Nothing to scroll: it stays in the sidebar. --bx, --by: its place in the bar (the mark's middle). */
+body { timeline-scope: --side; }
+#side-scroll { scroll-timeline: --side block; }
+#side-scroll::before { content: ''; flex: none; height: 78px; } /* its place at the top of the list */
+#sidebar { position: relative; }
+.identity { --d: 1; --in: 0px; /* closer together */ --bx: 12px; --by: 19px; --y: 48px; position: absolute; inset-inline-start: 14px; top: var(--y); width: 196px; height: 60px; padding: 0; margin: 0;
+  display: block; z-index: 5; pointer-events: none; }
+html[dir="rtl"] .identity { --d: -1; padding: 0; }
+.identity :is(.app-mark, .app-word, .app-pills) { transform-origin: 0 0; }
+html[dir="rtl"] .identity :is(.app-mark, .app-word, .app-pills) { transform-origin: 100% 0; }
+.identity .app-mark { width: 60px; height: 60px; }
+.identity .who { --ny: 9px; position: absolute; inset-inline-start: 74px; top: 0; width: 122px; display: block; }
+.identity .who:has(.app-pills > :not([hidden])) { --ny: 0px; }
+.identity .app-name, .identity .app-name:has(> *) { position: absolute; inset-inline-start: 0; top: var(--ny); display: block; width: max-content; height: 22px; font-size: 18px; line-height: 22px; white-space: nowrap; }
+.identity .app-word { display: block; }
+.identity .app-pills { position: absolute; inset-inline-start: 0; top: 24px; width: 100%; display: flex; gap: 5px; } /* as wide as the name: 100% of itself is the name's end */
+.identity .app-pills > * { flex: none; margin: 0; }
+.identity .peer { position: absolute; inset-inline-start: 0; top: calc(var(--ny) + 25px); max-width: 122px; }
+.identity .who:has(.app-pills > :not([hidden])) .peer { top: 44px; }
+#titlebar, .identity { --up: 0; animation: brand-up linear both; animation-timeline: --side; animation-range: 0px 28px; } /* turns halfway: 14px, before the list reaches it */
+@keyframes brand-up { from { --up: 0; } to { --up: 1; } }
+.identity :is(.app-mark, .app-word) { transition: transform .26s cubic-bezier(.3, .7, .2, 1); }
+.identity .app-pills { transition: translate .12s ease-out .14s, transform .26s cubic-bezier(.3, .7, .2, 1); } /* back: down first, then under the name */
+.identity .peer { transition: opacity .16s ease-out .1s; }
+@container style(--up: 1) {
+  .identity .app-mark { transform: translate(calc((var(--bx) - 14px) * var(--d)), calc(var(--by) - var(--y) - 10px)) scale(.3333); }
+  .identity .app-word { transform: translate(calc((var(--bx) - 60px - var(--in)) * var(--d)), calc(var(--by) - var(--y) - var(--ny) - 8px)) scale(.7222); }
+  .identity .app-pills { translate: calc((var(--bx) - 54px - var(--in) * 1.5 + 72.22%) * var(--d)) 0; transform: translateY(calc(var(--by) - var(--y) - var(--ny) - 31.5px)) scale(.9);
+    transition: translate .12s ease-out, transform .26s cubic-bezier(.3, .7, .2, 1); } /* out from under the name first, then up */
+  .identity .peer { opacity: 0; transition: opacity .08s; }
+}
+@media (prefers-reduced-motion: reduce) { .identity *, #titlebar::before, #titlebar::after { transition: none !important; } }
+/* The Mac: no bar of its own, so beside the red, yellow and green. */
+body:not(.has-titlebar) .identity { --bx: 82px; --by: 18px; --in: 4px; --y: 50px; }
+html[dir="rtl"] body:not(.has-titlebar) .identity { --bx: 14px; }
+@media (display-mode: fullscreen) { body:not(.has-titlebar) .identity { --bx: 14px; } } /* they are gone there */
+/* General > Appearance > Logo and name: Title bar; and first setup, which has no sidebar: in the bar from the start. */
+html[data-brand="bar"] #side-scroll::before { height: 0; }
+:is(html[data-brand="bar"], body.setup) :is(#titlebar, .identity) { --up: 1; animation: none; }
+
+.titlebar-controls {
+  margin-inline-start: auto;
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  flex: none;
+  -webkit-app-region: no-drag; --app-region: no-drag;
+}
+
+.titlebar-controls * {
+  -webkit-app-region: no-drag; --app-region: no-drag;
+}
+
+.tb-btn {
+  width: 46px;
+  height: 100%;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  cursor: default;
+  outline: none;
+  transition: background 0.12s, color 0.12s;
+}
+
+.tb-btn svg {
+  width: 12px;
+  height: 12px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tb-btn:hover {
+  background: var(--nav-hover);
+}
+
+.tb-btn:active {
+  background: var(--track-off);
+}
+
+.tb-btn:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.tb-btn.tb-close:hover {
+  background: #e81123;
+  color: #fff;
+}
+
+.tb-btn.tb-close:active {
+  background: #c50f1f;
+  color: #fff;
+}
+
+/* The list starts under the bar; its 10px of room scroll with it. */
+body.has-titlebar #sidebar {
+  padding-top: 0;
+}
+
+body.has-titlebar #side-scroll,
+body.has-titlebar #sidebar:not(:has(#side-scroll)) {
+  padding-top: 10px;
+}
+
+/* About hero badges */
+.about-badges {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 2px;
+}
+
+.about-badges:empty {
+  display: none;
+}
+
+/* RTL support */
+html[dir="rtl"] #titlebar {
+  padding-left: 0;
+  padding-right: 12px;
+}
+
+/* Unified overlay-style scrollbars for sidebar & main content (no top/bottom arrows) */
+#sidebar,
+#sidebar:hover,
+#side-scroll,
+#side-scroll:hover,
+#content,
+#content:hover {
+  scrollbar-width: auto !important;
+  scrollbar-color: auto !important;
+}
+
+#sidebar::-webkit-scrollbar,
+#side-scroll::-webkit-scrollbar,
+#content::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+#sidebar::-webkit-scrollbar-button,
+#side-scroll::-webkit-scrollbar-button,
+#content::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+#sidebar::-webkit-scrollbar-track,
+#side-scroll::-webkit-scrollbar-track,
+#content::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#sidebar::-webkit-scrollbar-thumb,
+#side-scroll::-webkit-scrollbar-thumb,
+#content::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+}
+
+#sidebar:hover::-webkit-scrollbar-thumb,
+#side-scroll:hover::-webkit-scrollbar-thumb,
+#content:hover::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--idle) 55%, transparent);
+}
+
+#sidebar::-webkit-scrollbar-thumb:hover,
+#side-scroll::-webkit-scrollbar-thumb:hover,
+#content::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+}
+
+/* Full-width page header across the entire content pane */
+#pages {
+  max-width: none;
+  width: 100%;
+  padding-top: 0;
+}
+
+.page-head {
+  margin-left: -28px;
+  margin-right: -28px;
+  padding-left: 28px;
+  padding-right: 28px;
+}
+
+/* Every page's title stays at the top; Home's is a welcome, and goes with the page */
+.page .page-head {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--content);
+}
+
+#page-home .page-head { position: static; background: none; }
+
+/* On glass, what passes under the title is blurred. The blur is a layer of its own, there only once the page is scrolled. */
+.glass .page .page-head { background: none; }
+
+.glass .page:not(#page-home) .page-head::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  opacity: 0;
+  animation: head-over linear both;
+  animation-timeline: --page;
+  animation-range: 0px 14px;
+}
+
+#content { scroll-timeline: --page block; }
+@keyframes head-over { to { opacity: 1; } }
+
+html.solid.glass:not(.skin) .page:not(#page-home) .page-head::before { content: none; }
+
+html.solid.glass:not(.skin) .page:not(#page-home) .page-head { background: var(--sheet); }

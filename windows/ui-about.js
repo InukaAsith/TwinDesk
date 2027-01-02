@@ -69,7 +69,7 @@ UI.tab({
     const build = facts(I18n.t('This app'), ['Version', 'Built for', 'Electron', 'Chromium', 'Node.js']);
     const thanksRow = UI.row(I18n.t('Thanks'), '');
 
-    const editions = UI.editions ? UI.editions('win') : null; // About › Editions (shared/ui-editions.js)
+    const editions = UI.editions ? UI.editions('win') : null; // About › Editions (shared/ui/ui-editions.js)
 
     body.append(
       hero,

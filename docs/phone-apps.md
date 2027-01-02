@@ -11,7 +11,7 @@ A work profile, Xiaomi's Dual apps (user 999), Samsung's Dual Messenger (95) and
 
 ## Managing apps
 
-The app's menu (right-click, a long press, the Menu key or Shift+F10) and **Manage…** are in `shared/ui-papps.js`; everything is run and checked in the main process by `shared/phoneapps.js`.
+The app's menu (right-click, a long press, the Menu key or Shift+F10) and **Manage…** are in `shared/ui/ui-papps.js`; everything is run and checked in the main process by `shared/phoneapps.js`.
 
 | Action | adb |
 | --- | --- |
@@ -32,7 +32,7 @@ The app's menu (right-click, a long press, the Menu key or Shift+F10) and **Mana
 
 The side rail's **Files from the phone** button (the side panel or the title bar on Windows) opens a tray over the bottom of the picture: the 24 latest photos and videos, the 24 newest files in Download, and what the phone sent to this computer. Dragging a tile out is a real file drag (`webContents.startDrag`).
 
-- `shared/phoneout.js` (main) does the same for the Photos and Phone Files pages: an item dragged out of the window, and a video played in Photos. It is loaded with the first of them. `UI.dragOut` (`shared/ui-hub.js`) is its page side. A folder needs a phone whose `hub.state` files says `folders`. `shared/test/phoneout-window.js` runs it in Electron on the real pages.
+- `shared/phoneout.js` (main) does the same for the Photos and Phone Files pages: an item dragged out of the window, and a video played in Photos. It is loaded with the first of them. `UI.dragOut` (`shared/ui/ui-hub.js`) is its page side. A folder needs a phone whose `hub.state` files says `folders`. `shared/test/phoneout-window.js` runs it in Electron on the real pages.
 - `shared/phonetray.js` (main) is loaded the first time a tray opens. Shut, it has no timers or listeners. `shared/phonetray-ui.js` is its page, which names a file by a key and never sees a path.
 - It uses Photos' and Phone Files' requests (`media.list`, `media.thumb`, `media.backup`, `fs.list`, `fs.save` with a batch). `PhoneHub.taps` hands it its answers, so the main window's pages don't see them. A file comes as drop `backup`, which the receivers put in the tray's own folder with no window, Recent entry or notification.
 - A file is fetched before its drag: on hover up to 5 MB, on a click, or when a drag starts. If it's still held when the file arrives, the drag starts then. **Stop** ends it.

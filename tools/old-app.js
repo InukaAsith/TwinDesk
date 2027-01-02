@@ -2,6 +2,7 @@
 // The tests in core/ compare with the old app's code. Once that's gone from here, this puts it back in its place from the branch
 // it's kept on, for the tests only: what this checkout has stays as it is, and git doesn't see what's put.
 //   node tools/old-app.js [branch or commit]   puts it (old-app of origin, which it fetches)
+// Its tests look for the windows' scripts straight in shared/: they get a copy of today's, from shared/ui/.
 //   node tools/old-app.js --away               takes away what it put, except what was changed since
 'use strict';
 const cp = require('child_process'), crypto = require('crypto'), fs = require('fs'), path = require('path');
@@ -37,8 +38,9 @@ if (process.argv[2] === '--away') {
   for (const [, mode, , h, f] of want) {
     const e = all.indexOf(10, at), size = +all.toString('latin1', at, e).split(' ')[2], b = all.subarray(e + 1, e + 1 + size);
     if (id(b) !== h) throw new Error(`${f}: not what git has`);
-    fs.mkdirSync(path.dirname(f), { recursive: true }), fs.writeFileSync(f, b, { mode: mode === '100755' ? 0o755 : 0o644 });
-    put[f] = h, at = e + size + 2;
+    const ours = f.replace(/^shared\/(?=[^/]+$)/, 'shared/ui/'), text = ours !== f && tracked.has(ours) ? fs.readFileSync(ours) : b;
+    fs.mkdirSync(path.dirname(f), { recursive: true }), fs.writeFileSync(f, text, { mode: mode === '100755' ? 0o755 : 0o644 });
+    put[f] = id(text), at = e + size + 2;
   }
   fs.writeFileSync(LIST, JSON.stringify(put)), excluded(Object.keys(put));
   console.log(`${want.length} files of the old app put back for the tests`);

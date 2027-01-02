@@ -29,7 +29,7 @@ const api = {
   getState: () => ipcRenderer.invoke('getState'),
   phoneAssets: () => ipcRenderer.invoke('phoneAssets'),
   sysApps: (o) => ipcRenderer.invoke('sysApps', o), // shared/sysapps.js
-  ownApps: () => ipcRenderer.invoke('ownApps'), // shared/ui-apps-share.js
+  ownApps: () => ipcRenderer.invoke('ownApps'), // shared/ui/ui-apps-share.js
   phoneApps: (o) => ipcRenderer.invoke('phoneApps', o), // shared/phoneapps.js
   textBackup: () => ipcRenderer.invoke('textBackup'), // shared/textbackup.js
   onState: (fn) => ipcRenderer.on('state', (_e, s) => fn(s)),
@@ -42,7 +42,7 @@ const api = {
 };
 api.plugins = (o) => ipcRenderer.invoke('plugins', o); // General › Plugins: its window (shared/plugins-app.js)
 api.onPluginsFeature = (fn) => ipcRenderer.on('plugins-feature', (_e, o) => fn(o)); // a feature switched there
-api.onPluginsUi = (fn) => ipcRenderer.on('plugins-ui', (_e, o) => fn(o)); // what plugins add here changed (shared/ui-plugins.js)
+api.onPluginsUi = (fn) => ipcRenderer.on('plugins-ui', (_e, o) => fn(o)); // what plugins add here changed (shared/ui/ui-plugins.js)
 for (const name of ACTIONS) api[name] = (arg) => ipcRenderer.send(name, arg);
 api.flickPreview = (arriving, drag) => ipcRenderer.send('flickPreview', arriving, drag); // two values
 api.setMapWhole = (id, on) => ipcRenderer.send('setMapWhole', id, on);
@@ -50,7 +50,7 @@ api.sendFiles = (paths, to) => ipcRenderer.send('sendFiles', to ? { paths, to } 
 api.phoneCamera = (open, opts) => ipcRenderer.send('phoneCamera', { open, opts }); // Camera › Start and Window: {facing, show}, sent as one
 api.setStreamTarget = (id, choice) => ipcRenderer.send('setStreamTarget', { id, choice }); // two values, sent as one (the loop above sends one)
 api.resizeVirtual = (slot, size) => ipcRenderer.send('resizeVirtual', { slot, ...size }); // two values, sent as one
-api.setReZume = api.setRezume; // the shared ReZume page (shared/ui-rezume.js) says it the PC's way
+api.setReZume = api.setRezume; // the shared ReZume page (shared/ui/ui-rezume.js) says it the PC's way
 api.setCell = (from, to, feature, on) => ipcRenderer.send('setCell', { from, to, feature, on }); // Notifications › Across devices: any cell
 api.termMesh = (o) => ipcRenderer.invoke('termMesh', o); // Terminal: a nickname, or Allow / Decline a computer asking for a shell here
 api.setConsent = (id, feature, dir, on) => ipcRenderer.send('setConsent', { id, feature, dir, on }); // the matrix: one of this Mac's own cells
@@ -77,7 +77,7 @@ api.setDebug = (o) => ipcRenderer.invoke('setDebug', o); // Debug › This compu
 api.debugShow = (p) => ipcRenderer.invoke('debugShow', p); // Debug: show a kept log or screenshot in its folder
 api.qrPair = () => ipcRenderer.invoke('qrPair'); // Connection: pair a phone with a QR code (its link)
 api.wallpaper = () => ipcRenderer.invoke('wallpaper'); // Home: this computer's desktop picture (shared/wallpaper.js)
-api.qrShare = (r) => ipcRenderer.invoke('qrShare', r); // File Sharing: Share by QR code (shared/ui-qrshare.js)
+api.qrShare = (r) => ipcRenderer.invoke('qrShare', r); // File Sharing: Share by QR code (shared/ui/ui-qrshare.js)
 api.phoneListCameras = () => ipcRenderer.invoke('phoneListCameras');
 
 contextBridge.exposeInMainWorld('macshare', api);

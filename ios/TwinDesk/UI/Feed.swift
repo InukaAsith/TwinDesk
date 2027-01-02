@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The Clipboard and Notifications pages, laid out as on the computers (shared/ui-feed.js) and Android
+// The Clipboard and Notifications pages, laid out as on the computers (shared/ui/ui-feed.js) and Android
 // (Feed.kt): at the top, two switches, Share (this device's to the other) and Receive (the
 // other's here), and the gear; below, what came and went, newest first, with Copy and Open. The gear
 // opens the page's settings, with Back.

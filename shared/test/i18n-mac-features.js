@@ -37,7 +37,7 @@ function load(file, language = I18n) {
     pickRow: () => ({ el: node('div'), render() {} }), dirSection: (rows) => node('div', {}, rows), inMesh: () => false,
     peer: (s) => ({ name: s.client.name }), icon: () => node('icon'), fill: (s) => s, ago: () => '刚刚', bytes: (v) => String(v),
   };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../ui-adb.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../..', file), 'utf8'), { UI, I18n: language, window: { I18n: language, addEventListener() {} } }, { filename: file });
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../ui/ui-adb.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../..', file), 'utf8'), { UI, I18n: language, window: { I18n: language, addEventListener() {} } }, { filename: file });
   const render = tab.build(node('body'), node('page'));
   return { tab, render(s) { UI.state = s; render(s); }, rows, nodes };
 }

@@ -26,7 +26,7 @@ const api = {
   getState: () => ipcRenderer.invoke('getState'),
   phoneAssets: () => ipcRenderer.invoke('phoneAssets'),
   sysApps: (o) => ipcRenderer.invoke('sysApps', o), // shared/sysapps.js
-  ownApps: () => ipcRenderer.invoke('ownApps'), // shared/ui-apps-share.js
+  ownApps: () => ipcRenderer.invoke('ownApps'), // shared/ui/ui-apps-share.js
   phoneApps: (o) => ipcRenderer.invoke('phoneApps', o), // shared/phoneapps.js
   textBackup: () => ipcRenderer.invoke('textBackup'), // shared/textbackup.js
   deckApps: () => ipcRenderer.invoke('deckApps'), // the Deck page's app picker
@@ -48,15 +48,15 @@ const api = {
 };
 api.plugins = (o) => ipcRenderer.invoke('plugins', o); // General › Plugins: its window (shared/plugins-app.js)
 api.onPluginsFeature = (fn) => ipcRenderer.on('plugins-feature', (_e, o) => fn(o)); // a feature switched there
-api.onPluginsUi = (fn) => ipcRenderer.on('plugins-ui', (_e, o) => fn(o)); // what plugins add here changed (shared/ui-plugins.js)
+api.onPluginsUi = (fn) => ipcRenderer.on('plugins-ui', (_e, o) => fn(o)); // what plugins add here changed (shared/ui/ui-plugins.js)
 for (const name of ACTIONS) api[name] = (arg) => ipcRenderer.send(name, arg);
 api.flickPreview = (arriving, drag) => ipcRenderer.send('flickPreview', arriving, drag); // two values
 api.qrPair = () => ipcRenderer.invoke('qrPair');
 api.wallpaper = () => ipcRenderer.invoke('wallpaper'); // Home: this computer's desktop picture (shared/wallpaper.js)
-api.qrShare = (r) => ipcRenderer.invoke('qrShare', r); // File Sharing: Share by QR code (shared/ui-qrshare.js)
+api.qrShare = (r) => ipcRenderer.invoke('qrShare', r); // File Sharing: Share by QR code (shared/ui/ui-qrshare.js)
 api.unlocker = (op, arg) => ipcRenderer.send('unlocker', { op, arg }); // Unlock other computers (shared/unlock-client.js)
 api.drop = (o) => ipcRenderer.invoke('drop', o); // Drop (shared/drop-host.js) // Connection: pair a phone with a QR code (its link)
-api.setReZume = api.setRezume; // the shared ReZume page (shared/ui-rezume.js) says it the PC's way
+api.setReZume = api.setRezume; // the shared ReZume page (shared/ui/ui-rezume.js) says it the PC's way
 // The one action with two arguments (Camera › Start and Window: {facing, show}): sent as one.
 api.phoneCamera = (open, opts) => ipcRenderer.send('phoneCamera', { open, opts });
 

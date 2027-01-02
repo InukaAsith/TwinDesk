@@ -13,7 +13,7 @@ Multi-device. The folder is `~/TwinDesk Drive` unless you choose another one. On
 A separate feature (File Sharing › Shared folders) on the same engine. Up to 10 folders (`settings.drive.folders`, rules in `shared/drive-folders.js`):
 `{id, name, path, devices}`, where `devices` is `'all'` or a list of device ids. `path` empty means
 `~/TwinDesk Folders/<name>`. The card and the "Share <folder> with…" sheet are `shared/folders-host.js`
-(state `folders`) and `shared/ui-drive.js`; the file manager's Share folder opens the sheet.
+(state `folders`) and `shared/ui/ui-drive.js`; the file manager's Share folder opens the sheet.
 
 - Computers: each folder is its own engine unit in `drive-host.js` `createMesh` (one-to-one runs the
   same through `soloMesh`). A computer only links a folder the other side listed for it in
@@ -247,7 +247,7 @@ The same feature on the **Files** page, with the same engine, rules, directions,
 | `shared/drive.js` | The engine: index, scan, merge, adopt, serve |
 | `shared/drive-link.js` | One session: messages, GET and PUT, the host's request handler |
 | `shared/drive-host.js` | The app's side: the switch, the folder, the adapter to the app's session (`create`), or to every computer in Multi-device (`createMesh`, `hubAdapter`) |
-| `shared/ui-drive.js` | The card on File Sharing |
+| `shared/ui/ui-drive.js` | The card on File Sharing |
 | `ios/TwinDesk/Core/PhoneDrive.swift` | iPhone and iPad: the switches, the folders, when it may run |
 | `ios/TwinDesk/Core/Sync*.swift` | … the engine, the link, the transfers and the watcher |
 | `ios/TwinDesk/UI/DriveCards.swift` | … the cards on Files |

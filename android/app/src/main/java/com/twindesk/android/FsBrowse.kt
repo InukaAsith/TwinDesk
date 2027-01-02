@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Files on the computer (shared/ui-pfiles.js there): this phone's shared storage folder by folder,
+// Files on the computer (shared/ui/ui-pfiles.js there): this phone's shared storage folder by folder,
 // read and written by TwinDesk itself with All files access, so no ADB (Mount on the computer is
 // the ADB way). fs.list a folder; fs.do mkdir, rename, delete; fs.save sends files and folders to
 // the computer (as Send does); fs.expect puts the next batch the computer sends into a folder.

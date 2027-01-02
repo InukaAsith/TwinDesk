@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Manage apps (shared/ui-sysapps.js): the phone's preinstalled apps with their names and icons, which TwinDesk on the phone says
+// Manage apps (shared/ui/ui-sysapps.js): the phone's preinstalled apps with their names and icons, which TwinDesk on the phone says
 // (AppNames.kt), and a copy of an app on this computer before it's removed. The copy is the app itself, all its .apk files; what it
 // kept on the phone stays there, as Remove leaves it (sysapps.h).
 #pragma once

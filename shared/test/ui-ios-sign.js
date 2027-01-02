@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// shared/ui-ios-sign.js builds and updates through every state without throwing (a stand-in DOM and
+// shared/ui/ui-ios-sign.js builds and updates through every state without throwing (a stand-in DOM and
 // UI kit), sends the password once and clears the field, and asks before Keep a copy.
 'use strict';
 
@@ -59,10 +59,10 @@ global.UI = {
     return wrap;
   },
 };
-// Connect and ANCS settings: shared/ui-iphone.js, checked in the real window (kinds-window.js).
+// Connect and ANCS settings: shared/ui/ui-iphone.js, checked in the real window (kinds-window.js).
 const part = () => ({ cards: [el('div')], update() {} });
 UI.iphone = { tab: part, settings: part };
-require('../ui-ios-sign.js');
+require('../ui/ui-ios-sign.js');
 
 const tab = tabs[0];
 assert.strictEqual(tab.id, 'iossign');

@@ -1,0 +1,79 @@
+/* TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. */
+/* Connecting an iPhone (shared/ui/ui-iphone.js): the page's three modes and guides, the mode slider, the popup. */
+.im-ic { display: inline-block; flex: none; width: 84px; height: 84px; }
+
+.im-lead { margin: 2px 2px 12px; color: var(--muted); }
+.im-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+.im-tile.im-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; min-height: 210px; margin: 0; padding: 26px 16px 22px; border: 0; color: inherit; font: inherit; font-size: 15px; font-weight: 600; line-height: 1.3; text-align: center; cursor: pointer; transition: filter 0.15s ease; }
+.im-tile > span:last-child { min-height: 2.6em; display: grid; place-items: center; }
+.im-tile:hover { filter: brightness(1.12); }
+.im-tile:focus-visible, .im-mode:focus-visible, .im-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.im-page { display: flex; flex-direction: column; gap: 18px; }
+.im-choose[hidden], .im-page[hidden] { display: none; }
+.im-head { text-align: center; }
+.im-head > .btn { display: flex; width: fit-content; margin-block: 0; margin-inline: 0 auto; }
+.im-head h2 { margin: 6px 0 6px; font-size: 21px; font-weight: 700; letter-spacing: -0.01em; }
+.im-head p { max-width: 460px; margin: 0 auto; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.im-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; }
+.im-step.im-step { display: flex; flex-direction: column; margin: 0; padding: 14px 18px 18px; }
+.im-step .feature-art.fa-inline { width: 100%; max-width: 300px; padding: 0; }
+.im-step-text { display: flex; gap: 12px; margin-top: 10px; }
+.im-num { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: color-mix(in srgb, var(--text) 12%, transparent); font-size: 12.5px; font-weight: 700; }
+.im-step h3 { margin: 2px 0 4px; font-size: 14.5px; font-weight: 600; }
+.im-step p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.im-step-act { margin: 12px 0 0; margin-inline-start: 36px; }
+.im-btns { display: flex; justify-content: center; gap: 10px; }
+.btn.im-big.im-big { height: 44px; padding: 0 30px; border-radius: 999px; font-size: 15px; font-weight: 600; }
+.im-head > .btn.im-big { margin: 18px auto 0; align-items: center; }
+.im-head > .im-btns { margin-top: 18px; }
+
+/* Hybrid | TwinDesk | ANCS: a small pill, the chosen one raised in it */
+.im-slider[hidden] { display: none; }
+.dv-hero-main > .im-slider { margin-top: 10px; }
+.card.hero > .im-slider { margin-top: 12px; text-align: center; }
+.card:not(.hero) > .im-slider { padding: 12px 16px; }
+.im-modes { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: color-mix(in srgb, var(--text) 7%, transparent); }
+.im-mode { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding-block: 0; padding-inline: 10px 12px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background 0.15s ease, color 0.15s ease; }
+.im-mode .line-ic { width: 16px; height: 16px; }
+.im-mode:hover { color: var(--text); }
+.im-mode.on { background: color-mix(in srgb, var(--text) 16%, transparent); color: var(--text); }
+.im-note { margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+
+/* The popup: the troubleshooter's sheet (ui-look.css .dr-*) with its steps */
+.im-dialog[open] { width: min(620px, calc(100vw - 32px)); }
+.im-body { min-height: 268px; }
+.im-body .im-modes { margin-bottom: 14px; }
+.im-dialog .dr-sign.spin { background: none; }
+.im-dialog .dr-row[data-level=wait] .dr-sign.dr-sign { border: 2px solid color-mix(in srgb, var(--text) 18%, transparent); border-top-color: var(--accent); box-sizing: border-box; background: none; }
+.im-dialog .dr-row[data-level=off] .label { opacity: 0.65; }
+.im-dots { display: flex; gap: 6px; }
+.im-dots i { width: 6px; height: 6px; border-radius: 50%; background: color-mix(in srgb, var(--text) 22%, transparent); }
+.im-dots i.on { width: 18px; border-radius: 3px; background: var(--accent); }
+.im-extra { display: inline-flex; gap: 8px; }
+.im-pair { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 26px; align-items: center; }
+.im-qr { display: grid; place-items: center; box-sizing: border-box; width: 236px; height: 236px; padding: 12px; border-radius: 18px; overflow: hidden; background: #fff; color: #1d1d1f; }
+.im-qr-canvas { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.im-qr-why { padding: 12px; font-size: 13px; text-align: center; }
+.im-ol { margin: 0; padding: 0; list-style: none; counter-reset: im; display: flex; flex-direction: column; gap: 14px; }
+.im-ol li { position: relative; padding-inline-start: 36px; line-height: 1.45; counter-increment: im; }
+.im-ol li::before { content: counter(im); position: absolute; inset-inline-start: 0; top: -1px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: color-mix(in srgb, var(--text) 12%, transparent); font-size: 12.5px; font-weight: 700; }
+.im-link { margin: 18px 0 0; margin-inline-start: 36px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 13px; cursor: pointer; }
+.im-link:hover { text-decoration: underline; }
+.im-ask { text-align: center; }
+.im-ask .feature-art.fa-inline { max-width: 250px; }
+.im-ask .label { font-size: 15px; font-weight: 600; }
+.im-ask .code { display: block; margin: 6px 0 14px; font-size: 26px; font-weight: 700; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
+.im-ask-btns { display: flex; justify-content: center; gap: 10px; }
+.im-mini { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.im-mini figure { margin: 0; }
+.im-mini .feature-art.fa-inline { margin: 0; padding: 0; }
+.im-mini figcaption { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.im-mini b { font-size: 12.5px; font-weight: 600; color: var(--text); }
+@media (max-width: 620px) { .im-pair { grid-template-columns: 1fr; justify-items: center; } .im-mini { grid-template-columns: 1fr; } }
+.im-links { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.im-qr[hidden], .im-codebox[hidden], .im-link[hidden] { display: none; }
+/* The phones that are near (shared/ui/ui-connect.js); Android's six digits */
+.im-near[hidden], .im-near.gone { display: none; }
+.im-codebox { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; width: 236px; height: 236px; }
+.im-code.im-code { width: 170px; font-size: 24px; font-weight: 600; text-align: center; letter-spacing: 0.12em; }

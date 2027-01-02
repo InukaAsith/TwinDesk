@@ -35,7 +35,7 @@ UI.tab({
     const proximityHint = t('If the last paired phone disconnects unexpectedly, you have 15 seconds to cancel.');
     const proximityRow = UI.row(proximityLabel, proximityHint, [proximitySw]);
     const hideSw = UI.switch((v) => api.setApp({ hideFromShares: v }), { label: t('Hide TwinDesk from screen shares') }); // shared/hideshare.js
-    const lockAway = UI.lockAwayRow ? UI.lockAwayRow() : null; // shared/ui-near.js
+    const lockAway = UI.lockAwayRow ? UI.lockAwayRow() : null; // shared/ui/ui-near.js
     const lockSw = UI.switch((v) => api.setApp({ lockTogether: v }), { label: t('Lock together') }); // #322, shared/locksync.js
     const fwPill = el('span', { class: 'pill' });
     const fwCheck = UI.button(t('Check again'), () => api.checkFirewall(), 'small');
@@ -113,7 +113,7 @@ UI.tab({
     const btPill = el('span', { class: 'pill' });
     const btRow = UI.row(t('Bluetooth'), t('For a phone or computer that isn’t on this network'), [btPill, UI.button(t('Open'), () => api.openBluetoothSettings(), 'small')]);
     const locRow = UI.row(t('Location'), t('To join a phone’s or computer’s Wi-Fi Direct (Windows shows Wi-Fi networks only with it)'), [UI.button(t('Open'), () => api.netLocation(), 'small')]);
-    const media = UI.mediaControlsRow(); // a phone's media controls on the Phone page (shared/ui-nowplaying.js)
+    const media = UI.mediaControlsRow(); // a phone's media controls on the Phone page (shared/ui/ui-nowplaying.js)
     const deviceName = el('span', { class: 'value', attrs: { 'data-literal': '' } });
     const deviceRow = UI.row(t('Computer name'), t('How other computers see this one'), [deviceName]);
 
@@ -121,8 +121,8 @@ UI.tab({
     const wallSw = UI.switch((v) => api.setPhone({ wallpaper: v }), { label: t('Show the phone’s wallpaper') });
     const wallRow = UI.row(t('Show the phone’s wallpaper'), t('On its tile and Overview. TwinDesk on the phone reads it once wireless debugging is set up'), [wallSw]);
 
-    // Theme and accent colour (shared/look.js, shared/ui-look.js).
-    const styleRow = UI.styleRow((v) => api.setLook({ style: v })); // Glass or Simple (shared/ui-glass.css)
+    // Theme and accent colour (shared/look.js, shared/ui/ui-look.js).
+    const styleRow = UI.styleRow((v) => api.setLook({ style: v })); // Glass or Simple (shared/ui/ui-glass.css)
     const themeRow = UI.themeRow((v) => api.setLook({ theme: v }));
     const accentRow = UI.accentRow((v) => api.setLook(v));
     const logoRow = UI.logoRow((v) => api.setLook({ logo: v }));
@@ -154,24 +154,24 @@ UI.tab({
     let notifyCmd = '';
     const notifyRow = UI.row(t('Task alerts'), '', [UI.button(t('Copy'), () => notifyCmd && api.copyText(notifyCmd), 'small')], { literalHint: true });
     notifyRow.hidden = true;
-    const ports = UI.portRows(); // TCP port, UDP port, Everything through one port (shared/ui-engines.js)
-    const engines = UI.enginesRows(); // Engines in use, while connected (shared/ui-engines.js)
-    const modules = UI.modulesCard ? UI.modulesCard() : { card: null, update() {} }; // General › Plugins & Modules (shared/ui-modules.js)
-    const portable = UI.portableCard ? UI.portableCard() : { card: null, update() {} }; // TwinDesk Portable (shared/ui-portable.js)
-    // Debug (shared/ui-debug.js, Multi-device): its page opens from here instead of the sidebar.
+    const ports = UI.portRows(); // TCP port, UDP port, Everything through one port (shared/ui/ui-engines.js)
+    const engines = UI.enginesRows(); // Engines in use, while connected (shared/ui/ui-engines.js)
+    const modules = UI.modulesCard ? UI.modulesCard() : { card: null, update() {} }; // General › Plugins & Modules (shared/ui/ui-modules.js)
+    const portable = UI.portableCard ? UI.portableCard() : { card: null, update() {} }; // TwinDesk Portable (shared/ui/ui-portable.js)
+    // Debug (shared/ui/ui-debug.js, Multi-device): its page opens from here instead of the sidebar.
     const debugBtn = UI.button(t('Open'), () => UI.go('debug'), 'small');
     const debugPill = el('span', { class: 'pill good', text: t('On') });
     debugPill.hidden = true;
     const debugCard = UI.card(t('Debug'), [UI.row(t('Debug'), t('Status, logs, screenshots and diagnostics of any device'), [debugPill, debugBtn])]);
     debugCard.hidden = true;
-    const autoRow = UI.autoPhoneRow ? UI.autoPhoneRow() : null; // Connect to a paired phone when it's nearby (shared/ui-home.js)
-    const sections = UI.sections([ // and what plugins add (shared/ui-plugins.js)
+    const autoRow = UI.autoPhoneRow ? UI.autoPhoneRow() : null; // Connect to a paired phone when it's nearby (shared/ui/ui-home.js)
+    const sections = UI.sections([ // and what plugins add (shared/ui/ui-plugins.js)
       ...(portable.card ? [portable.card] : []),
       UI.card(t('Permissions'), [fwRow, btRow, locRow]),
       UI.card(t('Startup'), [
         UI.row(t('Start with Windows'), t('TwinDesk waits in the tray'), [startup]),
         ...(autoRow ? [autoRow] : []),
-        ...(UI.startRow ? [UI.startRow()] : []), // Open TwinDesk to: Home or Connection (shared/ui-home.js)
+        ...(UI.startRow ? [UI.startRow()] : []), // Open TwinDesk to: Home or Connection (shared/ui/ui-home.js)
         recvRow,
         UI.row(t('Keep the display awake'), '', [awakeSeg.el]),
         UI.row(t('Lock together'), t('This computer locks when another connected computer locks, and the other way round. On each computer'), [lockSw]),
@@ -189,7 +189,7 @@ UI.tab({
         trayRow,
         UI.arrangeRow ? UI.arrangeRow() : null,
         UI.row(t('Show a popup when switching'), t('When the mouse and keyboard move between devices'), [hudSw]),
-        ...(notices ? notices.rows : []), // New badges, Update reminders (shared/ui-new.js)
+        ...(notices ? notices.rows : []), // New badges, Update reminders (shared/ui/ui-new.js)
         wallRow,
         media.el,
       ]),
@@ -203,7 +203,7 @@ UI.tab({
       UI.card(t('Network and Bluetooth'), [bleRow, blePcRow, bleWifiRow, steadyRow, fallbackRow, fastRow, wakeRow, ...(UI.bluetoothGuideRow ? [UI.bluetoothGuideRow()] : [])]),
       UI.card(t('Right-click menu'), [menuAll, ...menuRows]),
       UI.card(t('Tailscale'), [tailRow, tailHere, tailHow]),
-      relayCard ? relayCard.el : null, // your own relay (shared/ui-relay.js)
+      relayCard ? relayCard.el : null, // your own relay (shared/ui/ui-relay.js)
       UI.card(t('This computer'), [deviceRow, helperRow, vddRow]),
       UI.card(t('Connections'), [pingRow, apiRow, notifyRow]),
       ...(modules.card ? [modules.card] : []),

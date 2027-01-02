@@ -469,7 +469,7 @@ struct SectionTitle: View {
 }
 
 // A feature's icon as the computers draw it: a shape in its colours behind a pane of glass (Assets, Glass; drawn from
-// shared/ui-icons.js), a still picture. A symbol without one: white on a rounded square of its colour.
+// shared/ui/ui-icons.js), a still picture. A symbol without one: white on a rounded square of its colour.
 struct FeatureIcon: View {
     let symbol: String
     let color: Color
@@ -585,7 +585,7 @@ struct ToggleRow: View {
     }
 }
 
-// A feature's picture, the computers' own (shared/feature-art.js): one still of it, for a dark and a light page (Assets, Art).
+// A feature's picture, the computers' own (shared/ui/feature-art.js): one still of it, for a dark and a light page (Assets, Art).
 struct ArtPicture: View {
     let scene: String
     var height: CGFloat = 170

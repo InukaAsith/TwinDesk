@@ -5,7 +5,7 @@
 UI.tab({
   id: 'terminal',
   wifiOnly: true, // over Bluetooth it can't work and doesn't move the session onto Wi-Fi: says so, with Connect with Wi-Fi Direct
-  for: ['computer', 'android', 'ios'], // another computer's (shared/ui-kinds.js); a phone's where this computer has a terminal for it
+  for: ['computer', 'android', 'ios'], // another computer's (shared/ui/ui-kinds.js); a phone's where this computer has a terminal for it
   hidden: (s) => UI.deviceKind(s) !== 'computer' && !(s.terminal && s.terminal.shells),
   group: 'More',
   order: 60,
@@ -13,11 +13,11 @@ UI.tab({
   desc: I18n.t('Open a shell on the other computer. No passwords needed.'),
   color: 'linear-gradient(#3a3a3c, #1c1c1e)',
   badge: (s) => (s.terminal && (s.terminal.allowPc || s.terminal.connectPc) ? 'on' : ''),
-  // General › Modules: switched off with the module (shared/ui-modules.js), back on with it.
+  // General › Modules: switched off with the module (shared/ui/ui-modules.js), back on with it.
   moduleSwitch: { get: (s) => !!(s.terminal && (s.terminal.allowPc || s.terminal.connectPc)), set: (v) => UI.api.setTerminal({ allowPc: v, connectPc: v }) },
   build(body) {
     const { el, api } = UI;
-    // What's between computers, and the phones that may open a terminal here (shared/ui-term-mesh.js).
+    // What's between computers, and the phones that may open a terminal here (shared/ui/ui-term-mesh.js).
     const pcs = el('div', {}), phones = window.TermMesh ? TermMesh.phones() : null;
     pcs.style.display = 'contents';
     if (phones) body.append(phones.el);
@@ -36,10 +36,10 @@ UI.tab({
         UI.dir('w2m', [inRow, rl, how]),
       ),
     );
-    // Multi-device: every computer of the mesh, asked and allowed one by one (shared/ui-term-mesh.js).
+    // Multi-device: every computer of the mesh, asked and allowed one by one (shared/ui/ui-term-mesh.js).
     const tm = window.TermMesh ? TermMesh.create() : null;
     if (tm) pcs.append(tm.el);
-    // Multi-device: which device's terminal goes to which (shared/ui-matrix.js), as on Clipboard.
+    // Multi-device: which device's terminal goes to which (shared/ui/ui-matrix.js), as on Clipboard.
     const grid = window.MeshMatrix ? MeshMatrix.create({ feature: 'terminal', toggle: (id, f, dir, on) => UI.api.setConsent(id, f, dir, on) }) : null;
     const gridCard = grid ? UI.card(I18n.t('Devices'), [grid.el]) : null;
     if (gridCard) pcs.append(gridCard);

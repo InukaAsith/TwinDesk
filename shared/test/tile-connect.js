@@ -5,7 +5,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const M = require('../sidebar-model.js');
+const M = require('../ui/sidebar-model.js');
 
 const cables = [{ id: 'i', name: 'iPhone', os: 'ios' }];
 const near = M.buildTiles({ phones: [{ id: 'i', name: 'iPhone', os: 'ios' }], cables })[0];

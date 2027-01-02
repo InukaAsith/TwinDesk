@@ -1,5 +1,5 @@
 /* TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. */
-/* TwinDesk Web in Aether, the look of TwinDesk on the computers (shared/ui-look.css): one soft gradient of the
+/* TwinDesk Web in Aether, the look of TwinDesk on the computers (shared/ui/ui-look.css): one soft gradient of the
    accent behind everything, painted once; cards a clear pane over it with a lit rim (no blur, so it costs
    nothing), coloured icons (web/gi), pill buttons. Two layouts by width: a
    floating tab bar (narrow) or a sidebar with the page centred beside it (html.wide). Dark: html.dark

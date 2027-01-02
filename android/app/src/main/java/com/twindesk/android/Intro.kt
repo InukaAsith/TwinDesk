@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The intro (as the computers' shared/ui-intro.js): TwinDesk's icon, then a phone, a laptop, a monitor, a
+// The intro (as the computers' shared/ui/ui-intro.js): TwinDesk's icon, then a phone, a laptop, a monitor, a
 // tablet and a TV around it, linked to it one by one, and "All your devices. TwinDesk" with Get started and
 // Skip. About 3 seconds; on a first start, and once after an update (then What's new).
 // Light on purpose: one Canvas of flat shapes and the icon; one clock drives it, and it's gone when it ends.

@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Search's commands (shared/ui-search.js) in the real Windows (or Linux) window, both modes: what is offered with a
+// Search's commands (shared/ui/ui-search.js) in the real Windows (or Linux) window, both modes: what is offered with a
 // device and without, that each goes through the call its button makes, a setting switched from the list, "turn off …",
 // Enter twice for Sleep, only paired devices to connect to, and nothing left once it closes.
 // Run: <electron> shared/test/search-window.js   (TWINDESK_PLATFORM=linux for Linux's pages)

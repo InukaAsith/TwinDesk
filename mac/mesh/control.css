@@ -204,7 +204,7 @@ select { padding: 3px 24px 3px 8px; border-radius: 6px; border: 1px solid var(--
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-/* The popup over the window while the banner waits for an answer here (shared/pairpop.js). */
+/* The popup over the window while the banner waits for an answer here (shared/ui/pairpop.js). */
 .pair-pop { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 50; width: min(440px, calc(100vw - 32px)); box-sizing: border-box; padding: 20px; border-radius: 14px; display: flex; flex-direction: column; gap: 16px; background: var(--card); border: 1px solid var(--warn); box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.35), 0 12px 40px rgba(0, 0, 0, 0.3); font-size: 14px; }
 .pair-pop[hidden] { display: none; }
 .pair-pop strong { font-size: 16px; }
@@ -221,7 +221,7 @@ select { padding: 3px 24px 3px 8px; border-radius: 6px; border: 1px solid var(--
 .wifi-only { opacity: 0.55; }
 .wifi-only button, .wifi-only input { pointer-events: none; }
 
-/* Computers in the device list (shared/sidebar-model.js): an OS icon in place of a phone wallpaper. */
+/* Computers in the device list (shared/ui/sidebar-model.js): an OS icon in place of a phone wallpaper. */
 .phone-wall.computer-wall { width: 26px; height: 26px; background: none; box-shadow: none; }
 .phone-tile.computer .os-ico { margin: 0; }
 .phone-tile.selected:not(.active) { background: var(--nav-hover); }
@@ -247,7 +247,7 @@ select { padding: 3px 24px 3px 8px; border-radius: 6px; border: 1px solid var(--
   color: #fff; background: linear-gradient(#5e5ce6, #3634a3); white-space: nowrap; } /* TwinDesk [MESH beta]: Multi-device is on */
 .app-name .mesh-pill span { font-weight: 500; opacity: 0.85; }
 
-/* A feature's introduction, in place of its settings until it's turned on (shared/feature-art.js);
+/* A feature's introduction, in place of its settings until it's turned on (shared/ui/feature-art.js);
    --fa1 / --fa2 are the two colours of its sidebar icon */
 .feature-art { --fa1: var(--accent); --fa2: var(--accent); --fa-dev: color-mix(in srgb, var(--text) 74%, var(--content)); --fa-scr: color-mix(in srgb, var(--fa1) 24%, var(--card));
   display: flex; align-items: center; justify-content: center; min-height: calc(100vh - 190px); padding: 4px 0 28px; }
@@ -299,17 +299,17 @@ select { padding: 3px 24px 3px 8px; border-radius: 6px; border: 1px solid var(--
 .feature-art .hr1 { fill: #2b2626; } .feature-art .hr2 { fill: #6b4226; } .feature-art .hr3 { fill: #d29a49; }
 @keyframes fa-march { to { stroke-dashoffset: -20; } }
 @media (prefers-reduced-motion: reduce) { .feature-art .fa-dash { animation: none; } }
-/* With nothing connected, the switches of what needs a device are dimmed and can't be changed (shared/feature-art.js) */
+/* With nothing connected, the switches of what needs a device are dimmed and can't be changed (shared/ui/feature-art.js) */
 .no-peer .page:not(.free) .switch:not(.local-setting), .no-peer .page.free .dir-card .switch { opacity: 0.45; cursor: not-allowed; }
 .no-peer .page:not(.free) .switch:not(.local-setting):checked, .no-peer .page.free .dir-card .switch:checked { background: var(--faint); }
 
 /* The dark icon on a dark appearance (the light one above). */
 @media (prefers-color-scheme: dark) {
 }
-/* The sidebar's Show more: offline devices folded away (shared/sidebar-model.js fold) */
+/* The sidebar's Show more: offline devices folded away (shared/ui/sidebar-model.js fold) */
 .phones-more { display: block; width: 100%; margin: 2px 0 6px; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--accent, #0a84ff); font: inherit; font-size: 12px; text-align: start; cursor: pointer; }
 .phones-more:hover { background: rgba(127, 127, 127, 0.12); }
-/* Mesh managers (shared/ui-meshmgr.js) and TwinDesk Professional's pill (shared/ui-fullkvm.js) */
+/* Mesh managers (shared/ui/ui-meshmgr.js) and TwinDesk Professional's pill (shared/ui/ui-fullkvm.js) */
 .mgr-gray .text { opacity: 0.55; }
 .mgr-sub-row { padding-left: 32px; }
 .mgr-sub { padding: 12px 16px 4px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.6; }

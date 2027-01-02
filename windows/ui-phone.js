@@ -34,7 +34,7 @@ UI.tab({
       { value: 'adb', pic: 'via-adb', label: 'ADB', title: I18n.t('Wireless debugging: full control') },
       { value: 'phone', pic: 'via-app', label: I18n.t('Accessibility'), title: I18n.t('TwinDesk on the phone taps and types itself, over Wi-Fi, Wi-Fi Direct or Bluetooth. No developer options') },
     ], (v) => api.setPhone({ input: v, inputPicked: true }), I18n.t('Mouse and keyboard')); // picked: no longer automatic
-    // What plays on the phone, on the card's right, while it plays (shared/ui-nowplaying.js).
+    // What plays on the phone, on the card's right, while it plays (shared/ui/ui-nowplaying.js).
     const media = UI.nowPlaying();
     const hero = el('div', { class: 'card hero phone-hero' }, [
       dev,
@@ -116,9 +116,9 @@ UI.tab({
     // Below the phone's card: how the mouse and keyboard reach it (automatic until one is picked).
     const viaRow = UI.row(I18n.t('Mouse and keyboard'), '', [via.el]);
     const viaCard = UI.card('', [viaRow]);
-    const rezume = UI.rezumeCard ? UI.rezumeCard() : { el: UI.el('div', { hidden: true }), update() {} }; // the phone's ReZume (shared/ui-rezume.js; not in Multi-device)
+    const rezume = UI.rezumeCard ? UI.rezumeCard() : { el: UI.el('div', { hidden: true }), update() {} }; // the phone's ReZume (shared/ui/ui-rezume.js; not in Multi-device)
     // The phone's apps fill the page; how it connects and its options open from the gear on its card.
-    const awayNote = UI.nearNote ? UI.nearNote('screen') : null; // Screen and control only while I'm near, on the phone (shared/ui-near.js)
+    const awayNote = UI.nearNote ? UI.nearNote('screen') : null; // Screen and control only while I'm near, on the phone (shared/ui/ui-near.js)
     body.append(notConnected);
     if (awayNote) body.append(awayNote.el);
     UI.gearView(body, { topCard: hero, main: [rezume.el, appsCard, winCard], settings: [viaCard, adbCard, optsCard] });

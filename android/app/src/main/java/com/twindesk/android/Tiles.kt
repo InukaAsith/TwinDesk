@@ -5,7 +5,7 @@
 // rows, large (two by two). Edit: add and remove them, size them, move them earlier or later, one
 // row or two. Kept on this phone ("overview.tiles"), as the gamepad keeps its layout.
 // The same tiles, sizes and packing as the iPhone app's (ios/TwinDesk/UI/Tiles.swift) and the
-// computers' Overview of a phone (shared/ui-device-parts.js, D.tiles).
+// computers' Overview of a phone (shared/ui/ui-device-parts.js, D.tiles).
 package com.twindesk.android
 
 import android.content.Intent

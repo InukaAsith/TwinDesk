@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 pengusto, inukaasith. GPL-3.0, see LICENSE.
-// The Cursor portals card (shared/ui-cursor-portals.js) on a small fake DOM, without Electron: the switch, the
+// The Cursor portals card (shared/ui/ui-cursor-portals.js) on a small fake DOM, without Electron: the switch, the
 // editor shown only while it's on, edges picked by clicking the drawing, ranges set with the handles, keys,
 // Add and Remove, a refused shared edge without a key, an older peer, a phone peer (the card says to connect a computer), Multi-device's picker,
 // Source -> Destination labels, per-portal context menu (mouse, actions button, keyboard), delete, and local/remote reversal.
@@ -46,7 +46,7 @@ const ctx = { document, console, MacShareProtocol: { HOTKEYS: [], hotkeyName: ()
   macshare: { setPortals(arg) { saved = arg; }, setKvm(v) { kvm = v; } }, I18n: { t: (s, v) => (v ? s.replace(/\{(\w+)\}/g, (_, k) => v[k]) : s) } };
 ctx.window = ctx; ctx.self = ctx;
 vm.createContext(ctx);
-for (const file of ['mac/control.js', 'shared/cursor-portals.js', 'shared/ui-cursor-portals.js']) {
+for (const file of ['mac/control.js', 'shared/cursor-portals.js', 'shared/ui/ui-cursor-portals.js']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../..', file), 'utf8'), ctx, { filename: file });
 }
 const editor = vm.runInContext('CursorPortalsUI.create()', ctx);
@@ -1115,7 +1115,7 @@ console.log('cursor portal editor: switch, visual pick, keys, add, edit in place
   };
   wctx.window = wctx; wctx.self = wctx;
   vm.createContext(wctx);
-  for (const file of ['mac/control.js', 'shared/cursor-portals.js', 'shared/ui-cursor-portals.js']) {
+  for (const file of ['mac/control.js', 'shared/cursor-portals.js', 'shared/ui/ui-cursor-portals.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../..', file), 'utf8'), wctx, { filename: file });
   }
   const w = vm.runInContext('CursorPortalsUI.create()', wctx);
@@ -1157,7 +1157,7 @@ console.log('cursor portal editor: switch, visual pick, keys, add, edit in place
   const deCtx = { ...ctx, I18n: I18n.create('de') };
   deCtx.window = deCtx; deCtx.self = deCtx;
   vm.createContext(deCtx);
-  for (const file of ['mac/control.js', 'shared/cursor-portals.js', 'shared/ui-cursor-portals.js']) {
+  for (const file of ['mac/control.js', 'shared/cursor-portals.js', 'shared/ui/ui-cursor-portals.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../..', file), 'utf8'), deCtx, { filename: file });
   }
   const de = vm.runInContext('CursorPortalsUI.create()', deCtx);

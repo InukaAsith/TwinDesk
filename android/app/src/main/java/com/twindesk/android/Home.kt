@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Home (phone and tablet), as on the computers (shared/ui-home.js, ui-carddeck.js, ui-focus.js): the first
+// Home (phone and tablet), as on the computers (shared/ui/ui-home.js, ui-carddeck.js, ui-focus.js): the first
 // page, a deck of cards to arrange. Three states:
 //   connected  a computer or a phone is in session: its Home (what Overview was), its cards;
 //   away       nothing is, but one was: it leads Home (last seen…, Connect, Not now), with what waits for it;
@@ -653,7 +653,7 @@ private fun computerCards(core: Core, v: Int, host: Host, tabs: List<HomeTab>, w
     return cards + pageCards(tabs, wide)
 }
 
-// The cards that come and go by themselves, as on the computers (shared/ui-live-cards.js): each only while it has
+// The cards that come and go by themselves, as on the computers (shared/ui/ui-live-cards.js): each only while it has
 // something to show, at the top. They read what the app knows already: nothing runs for them.
 private fun liveCards(core: Core, v: Int, host: Host?, tabs: List<HomeTab>): List<DeckCard> {
     val dev = tr("This device")
@@ -954,7 +954,7 @@ private fun StartCard() {
     }
 }
 
-// ---- Explore (shared/ui-explore.js): what each kind of device can do with this phone ----
+// ---- Explore (shared/ui/ui-explore.js): what each kind of device can do with this phone ----
 
 private class Kind(val id: String, val name: String, val icon: ImageVector, val pages: List<Pair<String, String>>)
 
@@ -1035,7 +1035,7 @@ private fun ExploreCard(tabs: List<HomeTab>) {
     }
 }
 
-// ---- The tablet's sidebar: the last device while away (shared/ui-focus.js) ----
+// ---- The tablet's sidebar: the last device while away (shared/ui/ui-focus.js) ----
 
 @Composable
 internal fun AwayTile(core: Core, v: Int) {

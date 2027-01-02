@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The cards of a device's Home that come and go by themselves (shared/ui-live-cards.js) in the real Windows
+// The cards of a device's Home that come and go by themselves (shared/ui/ui-live-cards.js) in the real Windows
 // (or Linux) window: none of them while there's nothing, each while its state has something, all of them as a
 // line in Customize, first in a saved layout too, and hidden for good once hidden.
 // Run: <electron> shared/test/live-cards-window.js [windows|linux|windows/mesh|linux/mesh]   (SHOTS=<dir>: pictures)

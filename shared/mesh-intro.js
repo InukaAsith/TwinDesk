@@ -8,7 +8,7 @@
   // Each device: [kind, x, y]. Lines join every pair, as the mesh does.
   const NODES = [['monitor', 110, 78], ['laptop', 320, 46], ['monitor', 530, 84], ['phone', 214, 196], ['laptop', 430, 200]];
 
-  const device = (kind, x, y) => FeatureArt.device(kind, x, y); // shared/feature-art.js, loaded first
+  const device = (kind, x, y) => FeatureArt.device(kind, x, y); // shared/ui/feature-art.js, loaded first
 
   function art() {
     const lines = [];

@@ -7,7 +7,7 @@
 
 UI.tab({
   id: 'mac-pc',
-  for: ['computer'], // another computer's (shared/ui-kinds.js)
+  for: ['computer'], // another computer's (shared/ui/ui-kinds.js)
   group: 'Display',
   order: 10,
   title: 'Receive screen',
@@ -43,7 +43,7 @@ UI.tab({
 
     const details = UI.details(['Status', 'Display', 'Picture', 'Speed', 'Round trip', 'Codec', 'Decoder', 'Delay', 'Frames dropped', 'Freezes']);
 
-    // A Mac can also mirror here by itself, with AirPlay (shared/ui-web.js; Receive AirPlay on).
+    // A Mac can also mirror here by itself, with AirPlay (shared/ui/ui-web.js; Receive AirPlay on).
     const airplayTip = UI.airplayMacTip ? UI.airplayMacTip() : null;
     body.append(
       ...(airplayTip ? [airplayTip.el] : []),

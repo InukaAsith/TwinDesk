@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Cursor tab: where the other computer is (the crossing map, shared/kvm-map-ui.js), directions,
+// Cursor tab: where the other computer is (the crossing map, shared/ui/kvm-map-ui.js), directions,
 // edge resistance, speed, scrolling.
 'use strict';
 
@@ -7,7 +7,7 @@ UI.tab({
   id: 'cursor',
   group: 'Input',
   order: 20,
-  for: ['computer', 'android', 'tv'], // iOS takes no mouse or keyboard from an app (shared/ui-kinds.js)
+  for: ['computer', 'android', 'tv'], // iOS takes no mouse or keyboard from an app (shared/ui/ui-kinds.js)
   title: I18n.t('Mouse'),
   desc: I18n.t('Move the pointer off the edge of the screen to go to the other computer.'),
   color: 'linear-gradient(#ffb340, #ff9500)',

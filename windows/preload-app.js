@@ -24,7 +24,7 @@ contextBridge.exposeInMainWorld('macshare', {
   setChats: call('setChats'), // Messages: chat apps in one inbox // General › Overview: what it shows
   qrPair: call('qrPair'),
   wallpaper: call('wallpaper'), // Home: this computer's desktop picture (shared/wallpaper.js)
-  qrShare: call('qrShare'), // File Sharing: Share by QR code (shared/ui-qrshare.js)
+  qrShare: call('qrShare'), // File Sharing: Share by QR code (shared/ui/ui-qrshare.js)
   notifReply: call('notifReply'), // answer a phone chat's notification
   adbQr: call('adbQr'), // wireless debugging: pair with a QR code (on / off) // Connection: pair a phone with a QR code
   importCancel: call('importCancel'), // Explorer's Import / Capture from phone: stop // Overview: the other device's controls
@@ -73,7 +73,7 @@ contextBridge.exposeInMainWorld('macshare', {
   setModules: call('setModules'), // General › Modules
   plugins: call('plugins'), // General › Plugins: its window (shared/plugins-app.js)
   onPluginsFeature: (fn) => ipcRenderer.on('plugins-feature', (_e, o) => fn(o)), // a feature switched there
-  onPluginsUi: (fn) => ipcRenderer.on('plugins-ui', (_e, o) => fn(o)), // what plugins add here changed (shared/ui-plugins.js)
+  onPluginsUi: (fn) => ipcRenderer.on('plugins-ui', (_e, o) => fn(o)), // what plugins add here changed (shared/ui/ui-plugins.js)
   drop: call('drop'), // Drop (shared/drop-host.js)
   unlocker: call('unlocker'), // Unlock other computers (shared/unlock-client.js)
   soundRoute: call('soundRoute'), soundSpeakers: call('soundSpeakers'), soundOwn: call('soundOwn'), soundVolume: call('soundVolume'), // Audio › the mixer
@@ -90,7 +90,7 @@ contextBridge.exposeInMainWorld('macshare', {
   setReZume: call('setReZume'), // ReZume tab (shared/rezume.js)
   rezumeDo: call('rezumeDo'), // … Open, Dismiss, Send to
   openTerminal: call('openTerminal'),
-  termMesh: call('termMesh'), // Terminal: whether a phone may open one here (shared/ui-term-mesh.js)
+  termMesh: call('termMesh'), // Terminal: whether a phone may open one here (shared/ui/ui-term-mesh.js)
   setupSshd: call('setupSshd'),
   setFiles: call('setFiles'),
   setDrive: call('setDrive'), // File Sharing › TwinDesk Drive

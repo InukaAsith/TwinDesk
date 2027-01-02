@@ -20,7 +20,7 @@ UI.tab({
       api.setMulti(false);
     }, 'small');
 
-    // ---- the layout: the monitor map (shared/ui-monitor-map.js, docs/mesh.md "Shared layout") ----
+    // ---- the layout: the monitor map (shared/ui/ui-monitor-map.js, docs/mesh.md "Shared layout") ----
     // Every device's monitors where they sit on the desk; drag one to move it. Each change goes through
     // moveOnMap, so every device shows the same map, and the pointer crosses only where monitors touch.
     let last = null; // the last state
@@ -75,7 +75,7 @@ UI.tab({
     }
 
 
-    // ---- Mesh managers, at the bottom (state.mgr, shared/ui-meshmgr.js); who shares what is on each feature's page ----
+    // ---- Mesh managers, at the bottom (state.mgr, shared/ui/ui-meshmgr.js); who shares what is on each feature's page ----
     const mgrs = window.MeshManagers ? MeshManagers.create() : null;
 
     const joinSw = UI.switch((v) => api.setMesh({ autoJoin: v }), { label: I18n.t('Join every device automatically') });

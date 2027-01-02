@@ -5,7 +5,7 @@
 // across) or, with two rows, large (two by two). Edit: add and remove them, size them, move them
 // earlier or later, one row or two. Kept on this device ("overview.tiles").
 // The same tiles, sizes and packing as Android's (Shortcuts.kt) and the computers' Overview of a
-// phone (shared/ui-device-parts.js, D.tiles).
+// phone (shared/ui/ui-device-parts.js, D.tiles).
 import SwiftUI
 
 struct TileItem: Equatable { var id: String; var size: String } // "s" small, "w" wide, "b" large

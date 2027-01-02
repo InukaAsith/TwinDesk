@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Activity (as on the computers, shared/ui-timeline.js): what was copied both ways, the computer's
+// Activity (as on the computers, shared/ui/ui-timeline.js): what was copied both ways, the computer's
 // notifications shown here, and files sent and received, newest first, with a filter. Built only from
 // what TwinDesk already keeps (History.kt, Files.recent): nothing more is recorded for it, and with the
 // module off (General › Modules) the page isn't there. On a phone a copied item is copied again with a tap; on a

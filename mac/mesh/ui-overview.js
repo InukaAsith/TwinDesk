@@ -5,7 +5,7 @@
 'use strict';
 
 UI.tab({
-  id: 'connection', // was Overview: the device's own Overview is shared/ui-device-*.js
+  id: 'connection', // was Overview: the device's own Overview is shared/ui/ui-device-*.js
   order: 1,
   title: window.I18n.t('Connection'),
   heading: window.I18n.t('Connection'),
@@ -78,13 +78,13 @@ UI.tab({
     const permRow = UI.row('', '', [UI.button(tr('Open General'), () => UI.goSection('general', 'Permissions'), 'small primary')], { literal: true });
     const permCard = UI.card('', [permRow]);
 
-    // The phone's wireless debugging: the one-to-one app's card (shared/ui-adb.js): state, steps, pairing by code or
+    // The phone's wireless debugging: the one-to-one app's card (shared/ui/ui-adb.js): state, steps, pairing by code or
     // QR code, and the full app over the standard one. It follows the selected phone.
     const adb = UI.adbCard();
-    const tether = UI.tetherCard ? UI.tetherCard() : null; // Internet over USB (shared/ui-adb.js)
-    const phoneNet = UI.phoneNetCard ? UI.phoneNetCard() : null; // the phone's internet here (shared/ui-adb.js)
+    const tether = UI.tetherCard ? UI.tetherCard() : null; // Internet over USB (shared/ui/ui-adb.js)
+    const phoneNet = UI.phoneNetCard ? UI.phoneNetCard() : null; // the phone's internet here (shared/ui/ui-adb.js)
     const pairedList = el('div');
-    const webCard = UI.webConnCard ? UI.webConnCard() : null; // TwinDesk Web's paired devices (shared/ui-web.js)
+    const webCard = UI.webConnCard ? UI.webConnCard() : null; // TwinDesk Web's paired devices (shared/ui/ui-web.js)
     // Devices: every computer and phone of the mesh. Use makes it the one the features talk to.
     const devicesList = el('div');
 
@@ -109,7 +109,7 @@ UI.tab({
           ...(ancsPaired ? [ancsPaired.el] : []),
       ] },
       ...(tail ? [{ id: 'tailscale', title: tr('Tailscale'), cards: tail.cards }] : []),
-      // An Android phone's wireless debugging, a page of its own (shared/ui-adb.js; hidden, and its link with it,
+      // An Android phone's wireless debugging, a page of its own (shared/ui/ui-adb.js; hidden, and its link with it,
       // without a connected phone).
       { id: 'adb', title: tr('Wireless debugging'), cards: [adb.el] },
       { id: 'settings', title: tr('Settings'), cards: [
@@ -237,7 +237,7 @@ UI.tab({
 
       adb.update(s);
 
-      if (tether) tether.update(s); // the phone's wireless debugging (shared/ui-adb.js)
+      if (tether) tether.update(s); // the phone's wireless debugging (shared/ui/ui-adb.js)
 
       if (phoneNet) phoneNet.update(s);
 

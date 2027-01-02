@@ -201,7 +201,7 @@ object Ico {
     val flick = lineIcon("flick", "M8.5 4h8v12h-8z M2.5 7h3.5 M1.5 10h4.5 M2.5 13h3.5")
     val files = lineIcon("files", "M3 5h5l1.5 2H17v9H3z")
     val audio = lineIcon("audio", "M4 8h3l4-3v10l-4-3H4z M14 7.5c1 .8 1 4.2 0 5 M16 5.5c2.2 1.8 2.2 7.2 0 9")
-    // A gear (the computers' own, shared/ui-feed.js), not rays: those read as brightness.
+    // A gear (the computers' own, shared/ui/ui-feed.js), not rays: those read as brightness.
     val globe = lineIcon("globe", "M10 3a7 7 0 1 1 0 14a7 7 0 0 1 0-14z M3 10h14 M10 3c-3.4 3.9-3.4 10.1 0 14 M10 3c3.4 3.9 3.4 10.1 0 14")
     val general = lineIcon("general", "M16.02 8.14 L18.04 8.37 L18.04 11.63 L16.02 11.86 L15.57 12.94 L16.83 14.53 L14.53 16.83 L12.94 15.57 L11.86 16.02 L11.63 18.04 L8.37 18.04 L8.14 16.02 L7.06 15.57 L5.47 16.83 L3.17 14.53 L4.43 12.94 L3.98 11.86 L1.96 11.63 L1.96 8.37 L3.98 8.14 L4.43 7.06 L3.17 5.47 L5.47 3.17 L7.06 4.43 L8.14 3.98 L8.37 1.96 L11.63 1.96 L11.86 3.98 L12.94 4.43 L14.53 3.17 L16.83 5.47 L15.57 7.06Z M12.5 10a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0z")
     val about = lineIcon("about", "M10 2.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z M10 9v5 M10 6.2v.1")
@@ -254,7 +254,7 @@ object Ico {
     val shield = lineIcon("shield", "M10 2.5l6 2.5v4.5c0 4-2.7 6.7-6 8-3.3-1.3-6-4-6-8V5z M7.5 10l2 2 3.5-3.5")
 }
 
-// The icons' pictures: a shape in its colours behind a pane of glass, as on the computers (shared/ui-icons.js). Still
+// The icons' pictures: a shape in its colours behind a pane of glass, as on the computers (shared/ui/ui-icons.js). Still
 // pictures, drawn from the same shapes, so they cost what any picture does.
 private val GLASS = mapOf(
     "overview" to R.drawable.glass_overview, "link" to R.drawable.glass_link, "call" to R.drawable.glass_call, "message" to R.drawable.glass_message,
@@ -333,7 +333,7 @@ fun NavItem(icon: ImageVector, colors: List<Color>, label: String, selected: Boo
     }
 }
 
-// New (as the computers' shared/ui-new.js): a small pill on what this version adds, until it's
+// New (as the computers' shared/ui/ui-new.js): a small pill on what this version adds, until it's
 // opened. Pages: gone once the page is shown; a feature: once it's used (NewMark.see).
 object NewMark {
     private const val KEY = "new.seen"
@@ -436,7 +436,7 @@ fun BackHead(title: String, onBack: () -> Unit) =
         Text(tr("{page} settings", "page" to title), color = pal.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
     }
 
-// ---- A feature's picture: the computers' own (shared/feature-art.js), one still of it, for a dark and a light page ----
+// ---- A feature's picture: the computers' own (shared/ui/feature-art.js), one still of it, for a dark and a light page ----
 
 private val ART = mapOf(
     "audio" to (R.drawable.art_audio_dark to R.drawable.art_audio_light), "calls" to (R.drawable.art_calls_dark to R.drawable.art_calls_light),

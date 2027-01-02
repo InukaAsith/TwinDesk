@@ -43,8 +43,8 @@ UI.tab({
     const apps = el('div');
 
     const hist = UI.historyCard('notifs');
-    const showing = UI.notifShowCard ? UI.notifShowCard() : null; // how they show here (shared/ui-notifrules.js)
-    // Multi-device: who shows whose notifications, per app (shared/ui-matrix.js; hidden one-to-one).
+    const showing = UI.notifShowCard ? UI.notifShowCard() : null; // how they show here (shared/ui/ui-notifrules.js)
+    // Multi-device: who shows whose notifications, per app (shared/ui/ui-matrix.js; hidden one-to-one).
     const across = window.MeshMatrix && MeshMatrix.notifs ? MeshMatrix.notifs({
       toggle: (id, dir, on) => api.setConsent(id, 'notifs', dir, on),
       setCell: (from, to, on) => api.setCell && api.setCell(from, to, 'notifs', on),
@@ -53,7 +53,7 @@ UI.tab({
       takeAll: (on) => api.setNotifs({ takeAll: on }),
     }) : null;
     if (across) across.el.hidden = true;
-    // Laid out as Drop (shared/ui-feed.js): Share and Receive at the top (Edit: which devices, Multi-device),
+    // Laid out as Drop (shared/ui/ui-feed.js): Share and Receive at the top (Edit: which devices, Multi-device),
     // the notifications below, More settings for the devices, the grid of the mesh (per app) and the options.
     const feed = UI.feedPage(body, {
       kind: 'notifs', feature: 'notifs',

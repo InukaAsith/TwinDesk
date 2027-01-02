@@ -27,7 +27,7 @@ for (const os of ['windows', 'linux']) {
 assert.ok(!S.forApp('linux').some((e) => e.t === 'Unlock with a fingerprint'));
 assert.ok(S.forApp('windows').some((e) => e.t === 'Unlock with a fingerprint'));
 assert.ok(/const app = mac \? 'mac' : \/\^Win\/\.test\(navigator\.platform\) \? 'windows' : 'linux';/
-  .test(fs.readFileSync(path.join(ROOT, 'shared/ui-search.js'), 'utf8')), 'ui-search: Linux is not Windows');
+  .test(fs.readFileSync(path.join(ROOT, 'shared/ui/ui-search.js'), 'utf8')), 'ui-search: Linux is not Windows');
 assert.strictEqual(first('send file'), 'Send files');
 assert.strictEqual(first('mous'), 'One mouse and keyboard for both computers');
 assert.strictEqual(first('reorder tabs', 'ios'), 'Arrange the pages');
@@ -45,7 +45,7 @@ assert.strictEqual(first('audio on pc from phone'), 'Play the phone’s sound on
 // Pages: each a page of that app.
 const deskIds = (os) => {
   const ids = new Set();
-  for (const dir of [os, 'shared']) for (const f of fs.readdirSync(path.join(ROOT, dir)).filter((n) => /^ui-.*\.js$/.test(n))) {
+  for (const dir of [os, 'shared/ui']) for (const f of fs.readdirSync(path.join(ROOT, dir)).filter((n) => /^ui-.*\.js$/.test(n))) {
     for (const m of fs.readFileSync(path.join(ROOT, dir, f), 'utf8').matchAll(/\bid: '([a-z-]+)'/g)) ids.add(m[1]);
   }
   return ids;

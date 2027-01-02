@@ -69,6 +69,7 @@ TWINDESK_SIGNER_ANY_IPA=1 ../ios-signer/build.sh "$ARCH" || echo "note: no iOS s
 sh scripts/fetch-adb.sh
 rsync -a --exclude node_modules --exclude dist --exclude twindesk-android-full.apk --exclude dev --exclude test --exclude dmg --exclude build-app.sh --exclude build-dmg.sh --exclude scripts/signing-identity.sh --exclude entitlements.plist ./ "$STAGE/mac/"
 cp "$ROOT"/shared/*.js "$ROOT"/shared/*.css "$ROOT"/shared/*.html "$ROOT"/shared/*.webp "$STAGE/shared/"
+cp -R "$ROOT/shared/ui" "$STAGE/shared/" # the windows' scripts and styles
 cp -R "$ROOT/shared/lang" "$STAGE/shared/"
 cp -R "$ROOT/shared/gi" "$STAGE/shared/" # the pages' icons
 # TwinDesk Web (shared/web/webwire.js): its server, the page (web/, without the Shortcuts sources) and

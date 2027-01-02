@@ -93,6 +93,6 @@ TwinDesk may show over other apps; otherwise its notification rings once.
 `rz.clear`, `rz.take` (`how`: `copy`, `live`, `window`), `rz.done` (`live`: where the shared file
 is) (shared/protocol.js). A side offers only
 to one whose `rz.policy` says on, so an older app never gets any. Code: `shared/rezume.js` (core),
-`shared/rezume-shelf.js` (taskbar and notification), `shared/ui-rezume.js` (tab),
+`shared/rezume-shelf.js` (taskbar and notification), `shared/ui/ui-rezume.js` (tab),
 `shared/browsertabs.js`, each platform's `activity.js`, Android's `Rezume.kt`. Live documents: `shared/rzlive.js`; the chooser: `shared/rzpick.js`. Tests:
 `node shared/test/rezume.js`, `node shared/test/rzlive.js`, `node shared/test/docfind.js`.

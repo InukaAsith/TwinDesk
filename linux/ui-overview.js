@@ -2,7 +2,7 @@
 // Connection page (was Overview): this PC's address and Connect by address, pairing a phone with a
 // QR code, the computers and phones found nearby, the link itself (connect, take over, Wi-Fi
 // Direct, a phone's hotspot), the phone's wireless debugging and what is paired. The start page
-// until something is connected; then Overview (shared/ui-device-*.js) shows the device.
+// until something is connected; then Overview (shared/ui/ui-device-*.js) shows the device.
 'use strict';
 
 UI.tab({
@@ -95,13 +95,13 @@ UI.tab({
       setTimeout(() => { refresh.disabled = false; refresh.textContent = t('Refresh'); }, 1500);
     }, 'small grow');
 
-    // ---- a connected phone's wireless debugging (shared/ui-adb.js) and pairing by QR code (shared/ui-qrpair.js) ----
+    // ---- a connected phone's wireless debugging (shared/ui/ui-adb.js) and pairing by QR code (shared/ui/ui-qrpair.js) ----
     const adb = UI.adbCard();
-    const tether = UI.tetherCard ? UI.tetherCard() : null; // Internet over USB (shared/ui-adb.js)
-    const phoneNet = UI.phoneNetCard ? UI.phoneNetCard() : null; // the phone's internet here (shared/ui-adb.js)
+    const tether = UI.tetherCard ? UI.tetherCard() : null; // Internet over USB (shared/ui/ui-adb.js)
+    const phoneNet = UI.phoneNetCard ? UI.phoneNetCard() : null; // the phone's internet here (shared/ui/ui-adb.js)
 
     const pairedList = el('div');
-    const webCard = UI.webConnCard ? UI.webConnCard() : null; // TwinDesk Web's paired devices (shared/ui-web.js)
+    const webCard = UI.webConnCard ? UI.webConnCard() : null; // TwinDesk Web's paired devices (shared/ui/ui-web.js)
     const airplay = UI.airplayPlaying ? UI.airplayPlaying() : null; // music an iPhone plays here (AirPlay)
     // A paired phone that dropped and may come back by itself (shared/reclaim.js): Disconnect stops it.
     const returnRow = UI.row('', t('Reconnecting…'), [UI.button(t('Disconnect'), () => api.disconnectPhone(), 'small')], { literal: true });
@@ -127,7 +127,7 @@ UI.tab({
           ...(ancsPaired ? [ancsPaired.el] : []),
       ] },
       ...(tail ? [{ id: 'tailscale', title: t('Tailscale'), cards: tail.cards }] : []),
-      // An Android phone's wireless debugging, a page of its own (shared/ui-adb.js; hidden, and its link with it,
+      // An Android phone's wireless debugging, a page of its own (shared/ui/ui-adb.js; hidden, and its link with it,
       // without a connected phone).
       { id: 'adb', title: t('Wireless debugging'), cards: [adb.el] },
       { id: 'settings', title: t('Settings'), cards: [

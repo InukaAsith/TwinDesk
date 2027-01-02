@@ -51,7 +51,7 @@ UI.tab({
     let pausing = '';
     const pauseSendBtn = UI.button(I18n.t('Pause'), () => pausing && api.pauseSend(pausing), 'small'); // Send files: the rest waits under Waiting to send
     const sendRow = UI.row(I18n.t('Send files'), '', [pauseSendBtn, cancelSendBtn, sendBtn], { literal: true });
-    // Waiting to send (shared/ui-outbox.js): sent while away, paused, cut off.
+    // Waiting to send (shared/ui/ui-outbox.js): sent while away, paused, cut off.
     const outbox = UI.outboxCard ? UI.outboxCard(api) : null;
     const sendBar = el('div', { class: 'bar' }, [el('span')]);
     sendBar.hidden = true;
@@ -87,11 +87,11 @@ UI.tab({
     const cancelBtn = UI.button(I18n.t('Cancel'), () => api.cancelDrop(), 'small');
     const outRow = UI.row('', '', [cancelBtn], { literal: true });
     const inRow = UI.row('', '', [], { literal: true });
-    const got = UI.receivedList(api); // the last files received, to drag out or show (shared/ui-hub.js)
-    // TwinDesk Drive (shared/ui-drive.js): one-to-one and Multi-device alike; hidden where the state has none.
+    const got = UI.receivedList(api); // the last files received, to drag out or show (shared/ui/ui-hub.js)
+    // TwinDesk Drive (shared/ui/ui-drive.js): one-to-one and Multi-device alike; hidden where the state has none.
     const drive = UI.driveCard ? UI.driveCard(api, { tilde: (p) => String(p || '').replace(/^\/home\/[^/]+/, '~'), manager: '' }) : null;
     // Four tabs listed beside the page: File Sharing, TwinDesk Drive, Shared folders, Settings.
-    // Multi-device (shared/ui-feed.js): who this computer takes files from, whose shared folders connect here,
+    // Multi-device (shared/ui/ui-feed.js): who this computer takes files from, whose shared folders connect here,
     // and which devices Send files goes to (the selected one until picked). All devices by default.
     const kept = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v === 'all' || Array.isArray(v) ? v : d; } catch (_) { return d; } };
     const keepIt = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* this window only */ } };
@@ -127,9 +127,9 @@ UI.tab({
     // synced shared folders above it. Multi-device: whose folders connect here, each with its Open.
     const netFolders = UI.card(I18n.t('Open over the network (no copy)'), [pcShare, macDrive, foldersPick && foldersPick.el, drivesBox].filter(Boolean), { cls: 'keep-on' });
     const shelf = UI.shelfTab ? UI.shelfTab(api) : null; // File Sharing › File Shelf
-    const qrShare = UI.qrShareCard ? UI.qrShareCard(api) : null; // Share by QR code (shared/ui-qrshare.js)
+    const qrShare = UI.qrShareCard ? UI.qrShareCard(api) : null; // Share by QR code (shared/ui/ui-qrshare.js)
     const qrAlone = UI.qrShareCard ? UI.qrShareCard(api) : null; // its own copy, for the tab with nothing connected
-    const flick = UI.flickCard ? UI.flickCard(api, edgeRow) : null; // Flick (file drags) (shared/ui-flick.js)
+    const flick = UI.flickCard ? UI.flickCard(api, edgeRow) : null; // Flick (file drags) (shared/ui/ui-flick.js)
     const sections = UI.tabbed('files', [ // tabs: a bar at the top, one part at a time
       // Nothing connected: only this and File Shelf (UI.tabbed); after, Share by QR code is in Send & receive.
       { id: 'qr', icon: 'code', title: I18n.t('Share by QR code'), alone: true, only: 'none', cards: [qrAlone ? qrAlone.card : null] },
@@ -143,8 +143,8 @@ UI.tab({
           UI.button(I18n.t('Clear'), () => api.clearFiles(), 'small'),
         ] }),
       ] },
-      ...(flick ? [{ id: 'flick', icon: 'flick', title: I18n.t('Flick'), cards: [flick.card] }] : []), // shared/ui-flick.js; the Flick plugin's own card comes under it
-      ...(shelf ? [{ id: 'shelf', icon: 'shelf', title: I18n.t('File Shelf'), alone: true, cards: [shelf.card] }] : []), // shared/ui-shelf.js
+      ...(flick ? [{ id: 'flick', icon: 'flick', title: I18n.t('Flick'), cards: [flick.card] }] : []), // shared/ui/ui-flick.js; the Flick plugin's own card comes under it
+      ...(shelf ? [{ id: 'shelf', icon: 'shelf', title: I18n.t('File Shelf'), alone: true, cards: [shelf.card] }] : []), // shared/ui/ui-shelf.js
       { id: 'drive', icon: 'drive', title: I18n.t('TwinDesk Drive'), cards: [drive ? drive.card : null] },
       { id: 'folders', icon: 'folder', title: I18n.t('Shared folders'), cards: [...(drive ? [drive.folders, drive.invites] : []), netFolders] },
       { id: 'settings', icon: 'gear', title: I18n.t('Settings'), cards: [

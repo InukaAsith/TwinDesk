@@ -6,7 +6,7 @@
 
 UI.tab({
   id: 'mount',
-  for: ['android'], // its storage through ADB (shared/ui-kinds.js)
+  for: ['android'], // its storage through ADB (shared/ui/ui-kinds.js)
   wifiOnly: true, // over Bluetooth it can't work and doesn't move the session onto Wi-Fi: says so, with Connect with Wi-Fi Direct
   order: 55,
   title: I18n.t('Mount'),

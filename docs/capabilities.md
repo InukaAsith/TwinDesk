@@ -180,7 +180,7 @@ General › Network for TwinDesk (`net.iface`, the order of this computer's own 
 
 ## Per-device pages
 
-Pages are chosen by the kind of device in session (`shared/ui-kinds.js`): `computer`, `android`,
+Pages are chosen by the kind of device in session (`shared/ui/ui-kinds.js`): `computer`, `android`,
 `ios` or `tv`, plus TwinDesk Web's own pages. A TV (`caps: ['tv']` in `phone.info`) gets its own
 Overview, and of the pages without a `for` only `TV_PAGES`: Share screen, Audio, File Sharing,
 Cursor, Keyboard and this computer's own settings. A page lists the kinds it's for: Calls, Messages and Mount are

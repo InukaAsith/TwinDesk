@@ -87,7 +87,7 @@ void icon(Brush &b, const std::string &id, double x, double y, double size, doub
   const double u = size / 16;
   b.each(x - 1, y - 1, size + 2, size + 2, [&](uint32_t &d, double i, double j) { over(d, c, std::clamp(thick / 2 + 0.5 - far(id, (i - x) / u, (j - y) / u) * u, 0.0, 1.0)); });
 }
-// TdStream's sign, as UI.tdMark has it (shared/ui-home.js): a play button, and its glass behind it. On a square of 24.
+// TdStream's sign, as UI.tdMark has it (shared/ui/ui-home.js): a play button, and its glass behind it. On a square of 24.
 double play(double x, double y, double l, double t, double b, double r) { // how far outside its edge; round by 1.5
   const double m = (t + b) / 2, d = along(x, y, {{l, t}, {l, b}, {r, m}, {l, t}});
   return (x > l && std::fabs(y - m) < (b - t) / 2 * (r - x) / (r - l) ? -d : d) - 1.5;

@@ -251,7 +251,7 @@ def place(out):
         put(d + 'teindesk-dark', 288, 'shared', f'logo-{logo}.webp', quality=92, method=6)  # the pages'
         put(d + 'teindesk', 288, 'shared', f'logo-{logo}-light.webp', quality=92, method=6)
     boot = io.BytesIO(); art['mark'].resize((236, 236), Image.LANCZOS).save(boot, 'webp', quality=88, method=6)
-    css = os.path.join(root, 'shared', 'boot.css')  # the start screen
+    css = os.path.join(root, 'shared', 'ui/boot.css')  # the start screen
     with open(css, encoding='utf-8') as f: text = f.read()
     with open(css, 'w', encoding='utf-8', newline='\n') as f: f.write(re.sub(r'(data:image/webp;base64,)[^"]*', lambda m: m[1] + base64.b64encode(boot.getvalue()).decode(), text))
     put('mark', 512, 'linux', 'assets', 'icon.png')

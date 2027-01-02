@@ -179,7 +179,7 @@
     c.onchange = () => set(d.type === 'number' ? Number(c.value) : c.value);
     return c;
   }
-  // The controls of its own rows (shared/plugin-rows.js).
+  // The controls of its own rows (shared/ui/plugin-rows.js).
   const kit = (p) => ({
     t,
     run: async (op, args, confirm) => { if (!confirm || await ask(p.name, confirm, [], t('OK'))) act({ do: 'call', id: p.id, op, args }); },

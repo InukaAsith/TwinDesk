@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// shared/look-early.js: while the control window isn't the one in front, its endless animations
+// shared/ui/look-early.js: while the control window isn't the one in front, its endless animations
 // wait (a breathing dot repaints the window 60 times a second); one-time ones and what the page
 // paused itself are left alone, and what it paused goes on when the window is back. And the kits'
 // hints and notes leave the same text alone (a new text node repaints too).

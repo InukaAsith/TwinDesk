@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Search (⌘K, and the search button): the settings, shortcuts and features, found by what they do
 // — "share pc audio to phone", "phone audio on pc", "send a file", "dark mode". One list for every
-// app: the computers read it here (shared/ui-search.js); the phones get it generated
+// app: the computers read it here (shared/ui/ui-search.js); the phones get it generated
 // (android/tools/gen-search.js → SearchIndex.kt, ios/tools/gen-search.js → SearchIndex.swift), and
 // each has the same matcher (match() here, Search.kt, SearchView.swift).
 //

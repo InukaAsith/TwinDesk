@@ -24,7 +24,7 @@ class Element {
 
 const document = { createElement: (tag) => new Element(tag), createElementNS: (_, tag) => new Element(tag) };
 const context = { document, KvmGeom: G };
-vm.runInNewContext(fs.readFileSync(require.resolve('../kvm-map-ui.js'), 'utf8'), context);
+vm.runInNewContext(fs.readFileSync(require.resolve('../ui/kvm-map-ui.js'), 'utf8'), context);
 
 const mine = [
   { id: 'laptop', x: 2300, y: 1190, w: 1620, h: 1040 },

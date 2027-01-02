@@ -1,8 +1,8 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // A package's main window reads its hundred page scripts as a few files: asking for each by itself is a fifth of a start.
 //   node tools/join-scripts.js <staging folder> <page.html>…   (paths in it; run before make-apppack.js)
-// Scripts that follow each other become one, in their order, in shared/ (where the ones that look for files beside them are).
-// Those a module can switch off (shared/modload.js) are joined among themselves: with one of them off, each loads alone, as from source.
+// Scripts that follow each other become one, in their order, in shared/ui/ (where the ones that look for files from there are).
+// Those a module can switch off (shared/ui/modload.js) are joined among themselves: with one of them off, each loads alone, as from source.
 // With every module on, all that follow shared/modules.js (it knows which are off) are one file, and those groups are for the other times.
 // The style sheets that follow each other are one file too.
 // The scripts themselves stay in the package. What's joined is what runs from source, without its comments (lean-js.js).
@@ -22,7 +22,7 @@ const strict = (text) => /^\s*(['"])use strict\1/.test(text.replace(/^(\s*(\/\/[
 function join(root, page) {
   const file = path.join(root, page), html = fs.readFileSync(file, 'utf8');
   const base = path.join(path.dirname(file), (/<base href="([^"]+)"/.exec(html) || [])[1] || '.');
-  const shared = path.relative(base, path.join(root, 'shared')).split(path.sep).join('/');
+  const shared = path.relative(base, path.join(root, 'shared', 'ui')).split(path.sep).join('/');
   const name = 'ui-page-' + page.replace(/\.html$/, '').replace(/[^a-z]+/gi, '-');
   const out = [];
   let run = null, n = 0, count = 0, sheets = 0;
@@ -33,11 +33,11 @@ function join(root, page) {
     if (css.length < 2) out.push(...css.map((x) => x.line));
     else {
       const file = `${name}-${++sheets}.css`;
-      fs.writeFileSync(path.join(root, 'shared', file), css.map(({ href }) => {
+      fs.writeFileSync(path.join(root, 'shared', 'ui', file), css.map(({ href }) => {
         const at = path.join(base, href), text = fs.readFileSync(at, 'utf8');
         if (/@(import|charset)\b/.test(text)) throw new Error(`${href} can't be joined`);
         // Its pictures, from where it is now.
-        return text.replace(/url\((["']?)(?!["']|data:|#)([^)"']+)\1\)/g, (_, q, u) => `url(${q}${path.relative(path.join(root, 'shared'), path.join(path.dirname(at), u)).split(path.sep).join('/')}${q})`);
+        return text.replace(/url\((["']?)(?!["']|data:|#)([^)"']+)\1\)/g, (_, q, u) => `url(${q}${path.relative(path.join(root, 'shared', 'ui'), path.join(path.dirname(at), u)).split(path.sep).join('/')}${q})`);
       }).join('\n'));
       out.push(`  <link rel="stylesheet" href="${shared}/${file}">`);
     }
@@ -49,7 +49,7 @@ function join(root, page) {
     else {
       const to = `${name}-${++n}.js`, text = run.list.map((s) => lean(run.text.get(s)) ?? run.text.get(s)).join('\n;\n');
       new vm.Script(text, { filename: to }); // the same name twice, or half a file: the build stops
-      fs.writeFileSync(path.join(root, 'shared', to), text);
+      fs.writeFileSync(path.join(root, 'shared', 'ui', to), text);
       out.push(run.module ? `  <script src="${shared}/modload.js" data-src="${run.list.join(' ')}" data-joined="${shared}/${to}"></script>` : `  <script src="${shared}/${to}"></script>`);
       count += run.list.length;
     }
@@ -79,7 +79,7 @@ function join(root, page) {
   if (from >= 0 && to > from && modules.length) {
     const one = `${name}-all.js`, text = ["'use strict';", ...all].join('\n;\n');
     new vm.Script(text, { filename: one });
-    fs.writeFileSync(path.join(root, 'shared', one), text);
+    fs.writeFileSync(path.join(root, 'shared', 'ui', one), text);
     const rest = out.slice(from, to).join('\n').replace(/[&"<>]/g, (c) => `&#${c.charCodeAt(0)};`);
     out.splice(from, to - from, `  <script src="${shared}/modload.js" data-src="${modules.join(' ')}" data-joined="${shared}/${one}" data-else="${rest}"></script>`);
   }

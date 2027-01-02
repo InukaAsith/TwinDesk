@@ -29,9 +29,9 @@ UI.tab({
 
     const hist = UI.historyCard('notifs');
 
-    const showing = UI.notifShowCard ? UI.notifShowCard() : null; // how they show here (shared/ui-notifrules.js)
+    const showing = UI.notifShowCard ? UI.notifShowCard() : null; // how they show here (shared/ui/ui-notifrules.js)
 
-    // Multi-device: who shows whose notifications, per app (shared/ui-matrix.js; hidden one-to-one).
+    // Multi-device: who shows whose notifications, per app (shared/ui/ui-matrix.js; hidden one-to-one).
     const across = window.MeshMatrix && MeshMatrix.notifs ? MeshMatrix.notifs({
       toggle: (id, dir, on) => api.setConsent(id, 'notifs', dir, on),
       setCell: (from, to, on) => api.setCell && api.setCell(from, to, 'notifs', on),
@@ -49,7 +49,7 @@ UI.tab({
       UI.row(I18n.t('Disconnect alerts'), I18n.t('When a connected phone drops and stays away for 5 seconds'), [discSw]),
     ], { cls: 'keep-on' });
 
-    // Laid out as Drop (shared/ui-feed.js): Share and Receive at the top (Edit: which devices, Multi-device),
+    // Laid out as Drop (shared/ui/ui-feed.js): Share and Receive at the top (Edit: which devices, Multi-device),
     // the notifications below, More settings for the devices, the grid of the mesh (per app) and the options.
     const feed = UI.feedPage(body, {
       kind: 'notifs', feature: 'notifs',

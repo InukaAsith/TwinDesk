@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The packages' joined page scripts (tools/join-scripts.js, shared/modload.js): every script still runs, once and in its order, also
+// The packages' joined page scripts (tools/join-scripts.js, shared/ui/modload.js): every script still runs, once and in its order, also
 // with a module off. Run: node shared/test/join-scripts.js
 'use strict';
 const assert = require('assert');
@@ -13,7 +13,7 @@ const { SCRIPTS } = require('../modules.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'join-'));
-const modload = fs.readFileSync(path.join(ROOT, 'shared', 'modload.js'), 'utf8');
+const modload = fs.readFileSync(path.join(ROOT, 'shared', 'ui/modload.js'), 'utf8');
 
 // What a page runs with these modules off: [the scripts' texts in order], what modload.js said was left out.
 function runs(root, page, off, plug) {

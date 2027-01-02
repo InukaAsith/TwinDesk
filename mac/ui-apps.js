@@ -4,7 +4,7 @@
 
 UI.tab({
   id: 'apps',
-  for: ['computer'], // another computer's (shared/ui-kinds.js)
+  for: ['computer'], // another computer's (shared/ui/ui-kinds.js)
   group: 'More',
   order: 80,
   title: I18n.t('Apps'),
@@ -65,7 +65,7 @@ UI.tab({
     const moveRow = UI.row(I18n.t('Move windows to {name}'), I18n.t('Drag a window past the edge with the key held: it opens on {name} and leaves this screen. Drag it back or close it there to bring it home'), [moveSw]);
     const moveKeyRow = UI.row(I18n.t('Key to hold'), I18n.t('Hold it, then click anywhere in a window and drag'), [moveKey]);
     const moveCard = UI.card(I18n.t('Move windows'), [moveRow, moveKeyRow]);
-    const rezume = UI.rezumeCard ? UI.rezumeCard() : { el: UI.el('div', { hidden: true }), update() {} }; // the other computer's ReZume (shared/ui-rezume.js; not in Multi-device)
+    const rezume = UI.rezumeCard ? UI.rezumeCard() : { el: UI.el('div', { hidden: true }), update() {} }; // the other computer's ReZume (shared/ui/ui-rezume.js; not in Multi-device)
     // The page: the two switches (the gear at their end) and the apps; the rest in its settings.
     UI.gearView(body, {
       top: [pcRow, offerRow],

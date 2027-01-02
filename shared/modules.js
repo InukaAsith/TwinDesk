@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Modules (Settings › General › Modules): every sidebar page but General, About, Connection and the
 // Overview is a module that can be switched off. A module that's off isn't loaded at all: its page
-// scripts aren't fetched (shared/modload.js), its pages aren't registered (UI.tab), its tray items
+// scripts aren't fetched (shared/ui/modload.js), its pages aren't registered (UI.tab), its tray items
 // are gone (shared/traymenu.js), and before it went off its page's own switch was turned off, so
 // its main-process side (already loaded only while switched on) never starts. Off and on apply
 // after a restart: the window's scripts are fixed at load.
@@ -17,8 +17,8 @@
   // id, the sidebar pages it holds (every app's ids: the Mac's share/receive are the PC's and
   // Linux's pc-mac/mac-pc), and the page scripts that only it needs (any of `of` on loads one).
   const LIST = [
-    { id: 'home', label: 'Home', pages: ['home'] }, // off: TwinDesk opens to Connection (shared/ui-home.js)
-    { id: 'explore', label: 'Explore', pages: ['explore'] }, // off: no Explore page, card or preview (shared/ui-explore.js)
+    { id: 'home', label: 'Home', pages: ['home'] }, // off: TwinDesk opens to Connection (shared/ui/ui-home.js)
+    { id: 'explore', label: 'Explore', pages: ['explore'] }, // off: no Explore page, card or preview (shared/ui/ui-explore.js)
     { id: 'share', label: 'Share screen', pages: ['share', 'pc-mac'] },
     { id: 'receive', label: 'Receive screen', pages: ['receive', 'mac-pc'] },
     { id: 'apps', label: 'Apps', pages: ['apps'] },
@@ -51,8 +51,8 @@
     { id: 'airplay', label: 'AirPlay', pages: ['airplay'] },
     { id: 'iossign', label: 'TwinDesk iPhone', pages: ['iossign'] },
     { id: 'multi', label: 'Multi-device', pages: ['multi'] },
-    { id: 'fullkvm', label: WIN ? 'Login & UAC' : 'Login & admin', pages: ['fullkvm'] }, // TwinDesk Professional, Windows and Linux (shared/ui-fullkvm.js: Login & UAC and Biometric unlock); off: the app doesn't use the service either (shared/edition.js)
-    { id: 'phoneunlock', label: 'Phone unlock', pages: ['biounlock'] }, // TwinDesk Professional: a phone's fingerprint or Face ID unlocks this computer (shared/ui-fullkvm.js)
+    { id: 'fullkvm', label: WIN ? 'Login & UAC' : 'Login & admin', pages: ['fullkvm'] }, // TwinDesk Professional, Windows and Linux (shared/ui/ui-fullkvm.js: Login & UAC and Biometric unlock); off: the app doesn't use the service either (shared/edition.js)
+    { id: 'phoneunlock', label: 'Phone unlock', pages: ['biounlock'] }, // TwinDesk Professional: a phone's fingerprint or Face ID unlocks this computer (shared/ui/ui-fullkvm.js)
   ];
   // Always there: not modules.
   const FIXED = ['general', 'about', 'connection', 'overview', 'android-overview', 'ios-overview', 'ancs-home', 'phone', 'setup'];

@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// This computer's own speakers (Audio, shared/ui-sound-mix.js) in the real Windows (or Linux) window: all the page has with
+// This computer's own speakers (Audio, shared/ui/ui-sound-mix.js) in the real Windows (or Linux) window: all the page has with
 // nothing connected, This device in the mixer with a device, the one part that works over Bluetooth once the page's switch
 // is on; no speaker listed while it's off; and the settings drawn as pictures.
 // Run: <electron> shared/test/own-speakers-window.js [windows|linux|windows/mesh|linux/mesh]   (SHOTS=<dir>: pictures)

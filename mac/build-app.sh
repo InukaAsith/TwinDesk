@@ -34,6 +34,7 @@ sh scripts/fetch-adb.sh
 rm -rf "$STAGE" && mkdir -p "$STAGE/mac" "$STAGE/shared" "$STAGE/mac-helper/.build/release" "$STAGE/node_modules"
 rsync -a --exclude node_modules --exclude dist --exclude dev --exclude test --exclude dmg --exclude build-app.sh --exclude build-dmg.sh --exclude scripts/signing-identity.sh --exclude entitlements.plist ./ "$STAGE/mac/"
 cp "$ROOT"/shared/*.js "$ROOT"/shared/*.css "$ROOT"/shared/*.html "$ROOT"/shared/*.webp "$STAGE/shared/"
+cp -R "$ROOT/shared/ui" "$STAGE/shared/" # the windows' scripts and styles
 cp -R "$ROOT/shared/lang" "$STAGE/shared/"
 cp -R "$ROOT/shared/gi" "$STAGE/shared/" # the pages' icons
 # TwinDesk Web (shared/web/webwire.js): its server, the page (web/, without the Shortcuts sources) and

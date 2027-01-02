@@ -6,7 +6,7 @@
 //
 // Arrange: the pages in the order the person likes, and how many are tabs (the rest under More,
 // the iPad's sidebar in the same order). General and About stay last. From More's Edit, or
-// General › Page order. As the computers' Arrange (shared/ui-arrange.js) and Android's: one layout
+// General › Page order. As the computers' Arrange (shared/ui/ui-arrange.js) and Android's: one layout
 // per kind of device connected, and one for nothing connected, picked at the top. They stay on this device; nothing is synced.
 import SwiftUI
 

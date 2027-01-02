@@ -301,7 +301,7 @@ Each laptop's battery goes to the others in its `mesh.dev` (pool), for the phone
 
 ### Jump to a device
 
-Mouse › Screen and Keyboard, in Multi-device (`shared/ui-jump.js`, `shared/jumpkeys.js`): click a device
+Mouse › Screen and Keyboard, in Multi-device (`shared/ui/ui-jump.js`, `shared/jumpkeys.js`): click a device
 on the map and record 2 to 4 keys (`kvm.jumps {id: accelerator}`, `self` for this computer). While driving,
 the keys are caught in the input stream (`JumpKeys.intercept`, before the lock key); at home they're
 global shortcuts (`GlobalJumps`, none under Wayland). `kvm.jumpTo(id)` selects the device and takes it from
@@ -309,7 +309,7 @@ the middle of the edge it's reached by, as a crossing would; `self` comes home.
 
 ### Controller sharing
 
-Camera and controllers (`shared/pad-share.js`, `shared/ui-pads.js`): the window reads the Gamepad API
+Camera and controllers (`shared/pad-share.js`, `shared/ui/ui-pads.js`): the window reads the Gamepad API
 while a device is picked and sends `pad.state` only when it changes (at most every 8 ms, else once a
 second), straight to that computer: on the input lane (`PAD`) when it's up and on the session as well;
 the receiver keeps the newest number. A Windows or Linux computer with **Let other computers'

@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The controls (shared/ui-controls.js) in the real Windows (or Linux) window: buttons' icons, the menus every <select>
+// The controls (shared/ui/ui-controls.js) in the real Windows (or Linux) window: buttons' icons, the menus every <select>
 // opens (mouse, keys, letters), the tabs' icons and the language picker.
 // Run: <electron> shared/test/controls-window.js [windows|linux|windows/mesh|linux/mesh]   (SHOTS=<dir>: pictures)
 'use strict';

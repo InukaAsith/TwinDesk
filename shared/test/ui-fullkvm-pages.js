@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Login & UAC is in the sidebar with a computer or nothing connected, not with a phone, tablet or TV. Phone unlock's
-// "Open Login & UAC" (shown only with a phone) still opens it, and doesn't land on the phone's Overview (#466). Loads shared/ui-kinds.js and shared/ui-fullkvm.js with a stand-in UI and checks which pages
+// "Open Login & UAC" (shown only with a phone) still opens it, and doesn't land on the phone's Overview (#466). Loads shared/ui/ui-kinds.js and shared/ui/ui-fullkvm.js with a stand-in UI and checks which pages
 // each kind of session shows. Run: node shared/test/ui-fullkvm-pages.js
 'use strict';
 

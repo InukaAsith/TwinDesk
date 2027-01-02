@@ -3920,8 +3920,8 @@ else window.TDSearch = API;
 (function (root) {
   const WIN = (typeof process === 'object' && process.platform === 'win32') || (typeof navigator === 'object' && /Windows/.test(navigator.userAgent || ''));
   const LIST = [
-    { id: 'home', label: 'Home', pages: ['home'] }, // off: TwinDesk opens to Connection (shared/ui-home.js)
-    { id: 'explore', label: 'Explore', pages: ['explore'] }, // off: no Explore page, card or preview (shared/ui-explore.js)
+    { id: 'home', label: 'Home', pages: ['home'] }, // off: TwinDesk opens to Connection (shared/ui/ui-home.js)
+    { id: 'explore', label: 'Explore', pages: ['explore'] }, // off: no Explore page, card or preview (shared/ui/ui-explore.js)
     { id: 'share', label: 'Share screen', pages: ['share', 'pc-mac'] },
     { id: 'receive', label: 'Receive screen', pages: ['receive', 'mac-pc'] },
     { id: 'apps', label: 'Apps', pages: ['apps'] },
@@ -3953,8 +3953,8 @@ else window.TDSearch = API;
     { id: 'airplay', label: 'AirPlay', pages: ['airplay'] },
     { id: 'iossign', label: 'TwinDesk iPhone', pages: ['iossign'] },
     { id: 'multi', label: 'Multi-device', pages: ['multi'] },
-    { id: 'fullkvm', label: WIN ? 'Login & UAC' : 'Login & admin', pages: ['fullkvm'] }, // TwinDesk Professional, Windows and Linux (shared/ui-fullkvm.js: Login & UAC and Biometric unlock); off: the app doesn't use the service either (shared/edition.js)
-    { id: 'phoneunlock', label: 'Phone unlock', pages: ['biounlock'] }, // TwinDesk Professional: a phone's fingerprint or Face ID unlocks this computer (shared/ui-fullkvm.js)
+    { id: 'fullkvm', label: WIN ? 'Login & UAC' : 'Login & admin', pages: ['fullkvm'] }, // TwinDesk Professional, Windows and Linux (shared/ui/ui-fullkvm.js: Login & UAC and Biometric unlock); off: the app doesn't use the service either (shared/edition.js)
+    { id: 'phoneunlock', label: 'Phone unlock', pages: ['biounlock'] }, // TwinDesk Professional: a phone's fingerprint or Face ID unlocks this computer (shared/ui/ui-fullkvm.js)
   ];
   const FIXED = ['general', 'about', 'connection', 'overview', 'android-overview', 'ios-overview', 'ancs-home', 'phone', 'setup'];
   const SCRIPTS = {

@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The Android connection popup (shared/ui-android.js) in the real Windows (or Linux) window, both modes:
+// The Android connection popup (shared/ui/ui-android.js) in the real Windows (or Linux) window, both modes:
 // check, the pairing code and the app's download, Allow, Basic or Advanced, wireless debugging by
 // QR code and by its six digits, what works at the end; and that closing stops what it started.
 // Run: <electron> shared/test/android-guide-window.js   (TWINDESK_PLATFORM=linux; SHOTS=<folder> for pictures)

@@ -139,7 +139,7 @@ UI.tab({
         targetsBox.append(UI.row(target.name, t(target.error || ''), [seg, sel], { literal: true }));
       }
     };
-    // Multi-device: the sharing map (shared/ui-sharemap.js), drag a screen onto a device.
+    // Multi-device: the sharing map (shared/ui/ui-sharemap.js), drag a screen onto a device.
     const shareMap = window.ShareMap ? ShareMap.create({ assign: (id, c) => api.setPcScreenTarget(id, c), main: {
         // The main card: Mirror or Extend for a device that opens this screen itself (only while it's shared),
         // Mirror's monitor, Extend's size.

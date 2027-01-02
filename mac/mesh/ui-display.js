@@ -154,7 +154,7 @@ UI.tab({
         targetsBox.append(UI.row(t.name, '', [sel], { literal: true }));
       }
     };
-    // Multi-device: the sharing map (shared/ui-sharemap.js), drag a screen onto a device.
+    // Multi-device: the sharing map (shared/ui/ui-sharemap.js), drag a screen onto a device.
     const sizeIndex = (v) => { const i = PRESETS.findIndex((p) => p.width === v.width && p.height === v.height && p.hiDPI === !!v.hiDPI); return i < 0 ? 1 : i; };
     const shareMap = window.ShareMap ? ShareMap.create({
       assign: (id, c) => api.setStreamTarget(id, { ...(c.mode === 'off' ? { mode: 'none' } : { ...(c.mode === 'extend' ? { mode: 'virtual' } : { mode: 'mirror', displayId: c.displayId }), place: c.place || '' }), ...(c.add ? { add: true } : {}), ...(c.ch ? { ch: c.ch } : {}) }),

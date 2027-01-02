@@ -5,7 +5,7 @@
 
 UI.tab({
   id: 'receive',
-  for: ['computer'], // another computer's (shared/ui-kinds.js)
+  for: ['computer'], // another computer's (shared/ui/ui-kinds.js)
   group: 'Display',
   order: 11,
   title: I18n.t('Receive screen'),

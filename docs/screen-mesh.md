@@ -69,7 +69,7 @@ the Mac gets display 2, the phone gets a new virtual display, a tablet gets noth
 
 ## The sharing map (Share screen page, Multi-device)
 
-`shared/ui-sharemap.js`: this computer's screens on the left, one card per connected device on the right,
+`shared/ui/ui-sharemap.js`: this computer's screens on the left, one card per connected device on the right,
 each with its monitors as the layout arranges them. The left starts with the main card, Mirror | Extend
 (`model.main`): a click picks a half (on the Mac and Windows/Linux it's the Screen mode that devices opening
 the screen themselves get), dragging the card gives what's picked, and the picker under it is the monitor

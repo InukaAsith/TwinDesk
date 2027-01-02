@@ -56,10 +56,10 @@ h2:first-child { margin-top: 0; }
 .switch:disabled { opacity: 0.5; }
 .more input[type="text"], .more input[type="password"], .more input[type="number"], select { padding: 4px 8px; border: 1px solid var(--control-line); border-radius: 6px; background: var(--control); max-width: 180px; }
 
-/* a plugin's own controls (shared/plugin-rows.js) */
+/* a plugin's own controls (shared/ui/plugin-rows.js) */
 .btn.danger { color: var(--bad); }
 .btn.recording { border-color: var(--accent); color: var(--accent); }
-/* Pictures to pick from: a plugin's (shared/plugin-rows.js) and General › Appearance › Style */
+/* Pictures to pick from: a plugin's (shared/ui/plugin-rows.js) and General › Appearance › Style */
 .row:has(.picks) { flex-wrap: wrap; row-gap: 8px; }
 .row:has(.picks) > .controls { flex: 1 0 100%; max-width: none; }
 .picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; width: 100%; }
@@ -79,7 +79,7 @@ h2:first-child { margin-top: 0; }
 .swatch.sys { background: conic-gradient(var(--sw) 0 50%, color-mix(in srgb, var(--sw) 45%, #fff) 50% 100%); }
 .swatch.on { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--sw); }
 .swatch:focus-visible { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent); }
-/* The last of a plugin's colours: any (shared/plugin-rows.js) */
+/* The last of a plugin's colours: any (shared/ui/plugin-rows.js) */
 .swatch.any { display: block; overflow: hidden; }
 .swatch.any.none { background: conic-gradient(#ff453a, #ffd60a, #30d158, #32ade6, #5e5ce6, #d6409f, #ff453a); }
 .swatch.any.none::after { content: '+'; position: absolute; inset: 0; color: #fff; font: 600 15px/19px system-ui, sans-serif; text-align: center; text-shadow: 0 0 3px rgba(0, 0, 0, .55); pointer-events: none; }
@@ -146,7 +146,7 @@ dialog ul { margin: 0 0 14px; padding-inline-start: 18px; }
 dialog .controls { justify-content: flex-end; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
-/* ---------- the app's new look (shared/ui-look.css): flat round cards on Glass's own gradient, pills, glass icons ---------- */
+/* ---------- the app's new look (shared/ui/ui-look.css): flat round cards on Glass's own gradient, pills, glass icons ---------- */
 :root {
   --content: #f1f3f9; --card: rgba(255, 255, 255, 0.56); --solid: #fbfbfe; --fill: rgba(29, 29, 31, 0.07); --fill-on: rgba(29, 29, 31, 0.13);
   --glow-a: rgb(from var(--accent) r g b / 0.18); --glow-b: rgb(from hsl(from var(--accent) calc(h + clamp(-15, min(h - 90, 300 - h) * 100, 15)) s l) r g b / 0.12);

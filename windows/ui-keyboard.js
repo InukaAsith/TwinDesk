@@ -6,7 +6,7 @@
 
 UI.tab({
   id: 'keyboard',
-  for: ['computer', 'android', 'tv'], // iOS takes no mouse or keyboard from an app (shared/ui-kinds.js)
+  for: ['computer', 'android', 'tv'], // iOS takes no mouse or keyboard from an app (shared/ui/ui-kinds.js)
   order: 30,
   title: 'Keyboard',
   color: 'linear-gradient(#d1d1d6, #8e8e93)',
@@ -36,17 +36,17 @@ UI.tab({
     );
 
     const switchCard = UI.card(t('Keyboard switching'), [switchRow], { cls: 'keep-on' });
-    const jump = UI.jumpCard ? UI.jumpCard() : null; // Multi-device: Jump to a device (shared/ui-jump.js)
+    const jump = UI.jumpCard ? UI.jumpCard() : null; // Multi-device: Jump to a device (shared/ui/ui-jump.js)
     body.append(
       switchCard,
       pair.el,
       UI.card(t('Right now'), [status], { cls: 'keep-on' }),
     );
-    const modMap = UI.modMapCard ? UI.modMapCard() : null; // Key presets (shared/ui-key-presets.js)
+    const modMap = UI.modMapCard ? UI.modMapCard() : null; // Key presets (shared/ui/ui-key-presets.js)
     if (modMap) body.append(modMap.el);
     if (jump) body.append(jump.el);
 
-    // Multi-device: which device's mouse and keyboard goes to which (shared/ui-matrix.js), as on Clipboard.
+    // Multi-device: which device's mouse and keyboard goes to which (shared/ui/ui-matrix.js), as on Clipboard.
     const grid = window.MeshMatrix ? MeshMatrix.create({ feature: 'cursor', toggle: (id, f, dir, on) => UI.api.setConsent(id, f, dir, on) }) : null;
     const gridCard = grid ? UI.card(I18n.t('Devices'), [grid.el]) : null;
     if (gridCard) body.append(gridCard);

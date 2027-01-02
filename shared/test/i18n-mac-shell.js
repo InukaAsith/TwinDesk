@@ -70,7 +70,7 @@ for (const mode of ['mac', 'mac/mesh']) {
     const phoneStart = source.indexOf("  let phonesKey = '';");
     const phoneEnd = source.indexOf('  // Two kinds of pairing request:', phoneStart);
     const tileContext = { $, el, tr: t, api: { phoneAssets: () => new Promise(() => {}) }, UI: { via: () => 'Wi-Fi', osIcon: () => el('span'), phoneSub: (e, text) => { e.textContent = text; return e; } },
-      M: require('../sidebar-model'), current: null, markTiles() {},
+      M: require('../ui/sidebar-model'), current: null, markTiles() {},
       localStorage: { getItem: () => '1', setItem() {} } }; // the list unfolded: offline devices shown
     vm.createContext(tileContext);
     vm.runInContext(source.slice(phoneStart, phoneEnd) + '\nthis.phones = renderPhones;', tileContext);
@@ -92,7 +92,7 @@ for (const mode of ['mac', 'mac/mesh']) {
     row(label, hint, controls = [], options = {}) {
       const row = el('div', {}, controls); row.label = el('span', { text: label }); row.hint = el('span', { text: hint });
       row.append(row.label, row.hint); row.setHint = (v) => row.hint.textContent = v;
-      row.querySelector = () => ({ prepend() {}, append() {} }); // shared/ui-adb.js puts its Show steps button there
+      row.querySelector = () => ({ prepend() {}, append() {} }); // shared/ui/ui-adb.js puts its Show steps button there
       row.options = options; built.push(row); return row;
     },
     card: (_title, children) => el('div', {}, children), pair: (...children) => el('div', {}, children), dir: (_d, children) => el('div', {}, children),
@@ -102,13 +102,13 @@ for (const mode of ['mac', 'mac/mesh']) {
     osClass: () => 'pc', osIcon: () => el('span'), ago: () => '2 min', via: () => 'Wi-Fi', isPhone: () => false,
     adbCard: () => ({ el: el('div'), update() {} }), adbBle: () => false,
     note: () => Object.assign(el('div'), { set() {} }),
-    connect: { here: (...x) => el('div', {}, x), big: () => el('div'), where: (d) => d.address, mark: (row) => row, tailscale: () => null, // shared/ui-connect.js
+    connect: { here: (...x) => el('div', {}, x), big: () => el('div'), where: (d) => d.address, mark: (row) => row, tailscale: () => null, // shared/ui/ui-connect.js
       nearby: () => { const list = el('div'); return { cards: [list], fill: (rows) => list.replaceChildren(...rows) }; } },
-    foundOnce: (found) => found, mapFull: () => false, pairButton: (text) => el('button', { text }), // shared/ui-home.js
+    foundOnce: (found) => found, mapFull: () => false, pairButton: (text) => el('button', { text }), // shared/ui/ui-home.js
   };
-  const pageContext = { UI, window: { I18n: { t }, SidebarModel: require('../sidebar-model') }, setTimeout() {}, Date, console };
-  const adbSource = fs.readFileSync(path.join(root, 'shared/ui-adb.js'), 'utf8');
-  // Multi-device's Connection page has the one-to-one app's wireless debugging card (all of shared/ui-adb.js).
+  const pageContext = { UI, window: { I18n: { t }, SidebarModel: require('../ui/sidebar-model') }, setTimeout() {}, Date, console };
+  const adbSource = fs.readFileSync(path.join(root, 'shared/ui/ui-adb.js'), 'utf8');
+  // Multi-device's Connection page has the one-to-one app's wireless debugging card (all of shared/ui/ui-adb.js).
   const adbPart = mode.endsWith('/mesh') ? adbSource : adbSource.slice(0, adbSource.indexOf('\nUI.adbCard ='));
   vm.runInNewContext(adbPart + '\n' + fs.readFileSync(path.join(root, mode, 'ui-overview.js'), 'utf8'), pageContext);
   assert.strictEqual(def.title, '连接', mode + ': connection title');

@@ -2,7 +2,7 @@
 // Arrange: the pages in the order the person likes, and how many of them sit in the bottom bar
 // (the rest under More; the tablet's sidebar in the same order). General and About stay last.
 // Opened from General › Bottom bar, or by holding the bar. As the computers' Arrange
-// (shared/ui-arrange.js): one layout per kind of device connected, and one for nothing connected,
+// (shared/ui/ui-arrange.js): one layout per kind of device connected, and one for nothing connected,
 // picked at the top. They stay on this device; nothing is synced with a computer.
 package com.twindesk.android
 

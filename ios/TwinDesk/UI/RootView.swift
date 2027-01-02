@@ -778,7 +778,7 @@ private struct OwnTabBar: View {
     }
 }
 
-// New (as the computers' shared/ui-new.js): a small pill on what this version adds, until it's
+// New (as the computers' shared/ui/ui-new.js): a small pill on what this version adds, until it's
 // opened. Pages: gone once the page is shown; a feature: once it's seen (NewMark.see).
 enum NewMark {
     private static let key = "new.seen"

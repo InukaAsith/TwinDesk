@@ -2,7 +2,7 @@
 'use strict';
 // Relative times ("2 min ago") round to the nearest unit, so the last half
 // minute of an hour used to read "60 min ago" and the last half hour of a
-// day "24 h ago" instead of moving up to the next unit (shared/ui-focus.js
+// day "24 h ago" instead of moving up to the next unit (shared/ui/ui-focus.js
 // already rounds this way).
 const assert = require('assert');
 const fs = require('fs');

@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Clipboard and Notifications (shared/ui-feed.js): leaving the page closes its settings (#484), and search
-// (shared/ui-search.js) still finds a setting in there and opens them.
+// Clipboard and Notifications (shared/ui/ui-feed.js): leaving the page closes its settings (#484), and search
+// (shared/ui/ui-search.js) still finds a setting in there and opens them.
 // Run with: node shared/test/feed-settings.js
 'use strict';
 const assert = require('assert');

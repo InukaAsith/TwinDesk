@@ -643,7 +643,7 @@ void Plugins::open(const Json &a) {
   if (a["known"].kind() == Json::Array) {
     Json known = Json::List{}, icons = object();
     for (const Json &x : a["known"].list()) if (x.kind() == Json::String) known.push(x);
-    // The main window's own icons for the features: {id: [an SVG path, the tile's colour, the icon's name in shared/ui-icons.js]}.
+    // The main window's own icons for the features: {id: [an SVG path, the tile's colour, the icon's name in shared/ui/ui-icons.js]}.
     const auto only = [](const std::string &s, const char *of, size_t most) { return !s.empty() && s.size() <= most && s.find_first_not_of(of) == std::string::npos; };
     static const std::string low = "abcdefghijklmnopqrstuvwxyz", word = low + "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_";
     for (const auto &[k, x] : obj(a["icons"]).map()) {
@@ -726,7 +726,7 @@ void Plugins::fromWindow(const Json &a, Answer r) {
     });
   });
 }
-// The main window: opening the Plugins window, and what plugins draw there (shared/ui-plugins.js).
+// The main window: opening the Plugins window, and what plugins draw there (shared/ui/ui-plugins.js).
 void Plugins::fromMain(const Json &a, Answer r) {
   const std::string &what = a["do"].s(), id = js::truthy(a["id"]) ? js::str(a["id"]) : "";
   if (what == "open") return open(a), r(Json());

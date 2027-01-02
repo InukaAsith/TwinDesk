@@ -5,7 +5,7 @@
 'use strict';
 
 UI.tab({
-  id: 'connection', // was Overview: the device's own Overview is shared/ui-device-*.js
+  id: 'connection', // was Overview: the device's own Overview is shared/ui/ui-device-*.js
   order: 1,
   title: window.I18n.t('Connection'),
   heading: window.I18n.t('Connection'),
@@ -94,11 +94,11 @@ UI.tab({
     }, 'small');
 
     const ADB = { needsPair: ['bad', t('Pair once')], waitingWifi: ['bad', t('Off')], connecting: ['muted', t('Looking…')], missing: ['bad', t('Missing')], error: ['bad', t('Problem')] };
-    // The phone's wireless debugging: the one-to-one app's card (shared/ui-adb.js): state, steps, pairing by code or
+    // The phone's wireless debugging: the one-to-one app's card (shared/ui/ui-adb.js): state, steps, pairing by code or
     // QR code, and the full app over the standard one. It follows the selected phone.
     const adb = UI.adbCard();
-    const tether = UI.tetherCard ? UI.tetherCard() : null; // Internet over USB (shared/ui-adb.js)
-    const phoneNet = UI.phoneNetCard ? UI.phoneNetCard() : null; // the phone's internet here (shared/ui-adb.js)
+    const tether = UI.tetherCard ? UI.tetherCard() : null; // Internet over USB (shared/ui/ui-adb.js)
+    const phoneNet = UI.phoneNetCard ? UI.phoneNetCard() : null; // the phone's internet here (shared/ui/ui-adb.js)
 
     // Every phone whose screen/mouse/keyboard connection (wireless debugging or cable) is not working yet, each with
     // a Fix button: it makes that phone the selected one (its pairing fields show below) and tries again.
@@ -120,7 +120,7 @@ UI.tab({
     let devicesKey = '';
 
     const pairedList = el('div');
-    const webCard = UI.webConnCard ? UI.webConnCard() : null; // TwinDesk Web's paired devices (shared/ui-web.js)
+    const webCard = UI.webConnCard ? UI.webConnCard() : null; // TwinDesk Web's paired devices (shared/ui/ui-web.js)
     const doctor = UI.connectionDoctor ? UI.connectionDoctor('windows') : null;
 
     const lists = UI.connect.nearby({ top: [discRow], actions: [refresh] }); // on the network, and over Bluetooth
@@ -141,7 +141,7 @@ UI.tab({
           ...(ancsPaired ? [ancsPaired.el] : []),
       ] },
       ...(tail ? [{ id: 'tailscale', title: t('Tailscale'), cards: tail.cards }] : []),
-      // An Android phone's wireless debugging, a page of its own (shared/ui-adb.js; hidden, and its link with it,
+      // An Android phone's wireless debugging, a page of its own (shared/ui/ui-adb.js; hidden, and its link with it,
       // without a connected phone).
       { id: 'adb', title: t('Wireless debugging'), cards: [adb.el] },
       { id: 'settings', title: t('Settings'), cards: [
@@ -219,7 +219,7 @@ UI.tab({
 
       adb.update(s);
 
-      if (tether) tether.update(s); // the phone's wireless debugging (shared/ui-adb.js)
+      if (tether) tether.update(s); // the phone's wireless debugging (shared/ui/ui-adb.js)
 
       if (phoneNet) phoneNet.update(s);
       const ph = s.phone || {};

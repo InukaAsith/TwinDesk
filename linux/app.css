@@ -228,7 +228,7 @@ input[type="text"]:focus, input[type="password"]:focus, input[type="search"]:foc
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-/* The popup over the window while the banner waits for an answer here (shared/pairpop.js). */
+/* The popup over the window while the banner waits for an answer here (shared/ui/pairpop.js). */
 .pair-pop { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 50; width: min(440px, calc(100vw - 32px)); box-sizing: border-box; padding: 20px; border-radius: 14px; display: flex; flex-direction: column; gap: 16px; background: var(--card); border: 1px solid var(--warn); box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.35), 0 12px 40px rgba(0, 0, 0, 0.3); font-size: 14px; }
 .pair-pop[hidden] { display: none; }
 .pair-pop strong { font-size: 16px; }
@@ -254,7 +254,7 @@ input[type="text"]:focus, input[type="password"]:focus, input[type="search"]:foc
 .mesh-pop .pill { margin-left: 4px; vertical-align: 2px; }
 .mesh-pop p { margin: 8px 0; }
 
-/* A feature's introduction, in place of its settings until it's turned on (shared/feature-art.js);
+/* A feature's introduction, in place of its settings until it's turned on (shared/ui/feature-art.js);
    --fa1 / --fa2 are the two colours of its sidebar icon */
 .feature-art { --fa1: var(--accent); --fa2: var(--accent); --fa-dev: color-mix(in srgb, var(--text) 74%, var(--content)); --fa-scr: color-mix(in srgb, var(--fa1) 24%, var(--card));
   display: flex; align-items: center; justify-content: center; min-height: calc(100vh - 190px); padding: 4px 0 28px; }
@@ -306,7 +306,7 @@ input[type="text"]:focus, input[type="password"]:focus, input[type="search"]:foc
 .feature-art .hr1 { fill: #2b2626; } .feature-art .hr2 { fill: #6b4226; } .feature-art .hr3 { fill: #d29a49; }
 @keyframes fa-march { to { stroke-dashoffset: -20; } }
 @media (prefers-reduced-motion: reduce) { .feature-art .fa-dash { animation: none; } }
-/* With nothing connected, the switches of what needs a device are dimmed and can't be changed (shared/feature-art.js) */
+/* With nothing connected, the switches of what needs a device are dimmed and can't be changed (shared/ui/feature-art.js) */
 .no-peer .page:not(.free) .switch:not(.local-setting), .no-peer .page.free .dir-card .switch { opacity: 0.45; cursor: not-allowed; }
 .no-peer .page:not(.free) .switch:not(.local-setting):checked, .no-peer .page.free .dir-card .switch:checked { background: var(--faint); }
 
@@ -324,7 +324,7 @@ input[type="text"]:focus, input[type="password"]:focus, input[type="search"]:foc
 select option, select optgroup { background-color: #ffffff; color: #1d1d1f; }
 @media (prefers-color-scheme: dark) { select option, select optgroup { background-color: #2c2c2e; color: #f5f5f7; } }
 
-/* ---------- TwinDesk iPhone (shared/ui-ios-sign.js) ---------- */
+/* ---------- TwinDesk iPhone (shared/ui/ui-ios-sign.js) ---------- */
 .ios-warn { display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; margin: 0 0 22px; border-radius: 12px;
   background: color-mix(in srgb, var(--bad) 9%, transparent); border: 1px solid color-mix(in srgb, var(--bad) 35%, transparent); }
 .ios-warn > svg { flex: none; width: 24px; height: 24px; color: var(--bad); }
@@ -389,7 +389,7 @@ select option, select optgroup { background-color: #ffffff; color: #1d1d1f; }
 .ios-alt .title { font-weight: 600; font-size: 13px; margin-bottom: 2px; }
 .ios-alt p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
 @media (max-width: 560px) { .ios-alt { flex-direction: column; align-items: flex-start; } }
-/* Mesh managers (shared/ui-meshmgr.js) and TwinDesk Professional's pill (shared/ui-fullkvm.js) */
+/* Mesh managers (shared/ui/ui-meshmgr.js) and TwinDesk Professional's pill (shared/ui/ui-fullkvm.js) */
 .mgr-gray .text { opacity: 0.55; }
 .mgr-sub-row { padding-left: 32px; }
 .mgr-sub { padding: 12px 16px 4px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.6; }

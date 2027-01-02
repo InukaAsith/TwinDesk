@@ -57,7 +57,7 @@ UI.tab({
     const recentRow = UI.row(I18n.t('Recent items'), I18n.t('Never saved to disk'), [historySize]);
     const hist = UI.historyCard('clip');
 
-    // Laid out as Drop (shared/ui-feed.js): Share and Receive at the top (Edit: which devices, Multi-device),
+    // Laid out as Drop (shared/ui/ui-feed.js): Share and Receive at the top (Edit: which devices, Multi-device),
     // what was copied below, More settings for the devices, the grid and the options.
     const grid = window.MeshMatrix ? MeshMatrix.create({ feature: 'clipboard', toggle: (id, f, dir, on) => api.setConsent(id, f, dir, on) }) : null;
     const feed = UI.feedPage(body, {

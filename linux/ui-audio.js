@@ -11,7 +11,7 @@ UI.tab({
   title: I18n.t('Audio'),
   color: 'linear-gradient(#ff6482, #ff2d55)',
   desc: I18n.t('Hear one computer on the other.'),
-  // Multi-device: on opens the page with no device ticked; off turns sound off with all (shared/ui-sound-mix.js).
+  // Multi-device: on opens the page with no device ticked; off turns sound off with all (shared/ui/ui-sound-mix.js).
   master: {
     get: (s) => (UI.soundMaster ? UI.soundMaster.get(s, (s) => s.audio.send || s.audio.receive) : ((s) => s.audio.send || s.audio.receive)(s)),
     set: (v) => (UI.soundMaster ? UI.soundMaster.set(v, UI.state, (x) => UI.api.setAudio({ send: x, receive: x })) : UI.api.setAudio({ send: v, receive: v })),
@@ -35,10 +35,10 @@ UI.tab({
       ] },
     );
     const phoneCard = UI.phoneAudioCard(); // a phone: its sound here over Bluetooth, its media controls
-    const micCard = UI.micCard ? UI.micCard() : null; // Microphone, each way (shared/ui-mic.js)
-    const cap = UI.audioCaptureCard ? UI.audioCaptureCard({ mute: false }) : null; // engine and mute (shared/ui-web.js)
+    const micCard = UI.micCard ? UI.micCard() : null; // Microphone, each way (shared/ui/ui-mic.js)
+    const cap = UI.audioCaptureCard ? UI.audioCaptureCard({ mute: false }) : null; // engine and mute (shared/ui/ui-web.js)
     const airplay = UI.airplayPlaying ? UI.airplayPlaying() : null; // music an iPhone plays here (AirPlay)
-    const mix = UI.soundMixer ? UI.soundMixer(page) : null; // computers: several, their speakers, a volume each (shared/ui-sound-mix.js)
+    const mix = UI.soundMixer ? UI.soundMixer(page) : null; // computers: several, their speakers, a volume each (shared/ui/ui-sound-mix.js)
     body.append(
       ...(airplay ? [airplay.el] : []),
       ...(mix ? [mix.el] : []),
@@ -55,7 +55,7 @@ UI.tab({
       const a = s.audio;
       const connected = s.link.state === 'connected';
       // A computer: the mixer; a phone: its sound here and ours there, as before.
-      if (mix) mix.update(s); // computers, phones and TVs alike (shared/ui-sound-mix.js)
+      if (mix) mix.update(s); // computers, phones and TVs alike (shared/ui/ui-sound-mix.js)
       pair.el.hidden = !!mix;
       pair.update(s);
       volume.set(a.volume);

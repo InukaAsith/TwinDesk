@@ -386,7 +386,7 @@ The links that don't move (one per device, bound once when the device connects) 
 
 ### Step 6 as built: the matrix
 
-**Multi-device › Who shares what** (`shared/ui-matrix.js`, all three platforms): for one feature at a time
+**Multi-device › Who shares what** (`shared/ui/ui-matrix.js`, all three platforms): for one feature at a time
 (Clipboard, Notifications, Sound, Files, Mouse and keyboard, Terminal), every device of the mesh in rows
 (it sends) and columns (it takes). A cell is on when the row's device sends the feature and the column's
 takes it, lit when they're connected now; the reason is on hover ("Ryzen9 doesn't send it to the

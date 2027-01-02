@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const script = fs.readFileSync(path.join(__dirname, '../ui-connection-doctor.js'), 'utf8');
+const script = fs.readFileSync(path.join(__dirname, '../ui/ui-connection-doctor.js'), 'utf8');
 
 function mount(platform) {
   let now = [];
