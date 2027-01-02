@@ -78,7 +78,7 @@
 .hub-to { width: 100%; }
 .hub-conv-scroll { flex: 1; overflow-y: auto; padding: 10px 14px; display: flex; flex-direction: column; }
 .hub-conv-scroll > .btn { align-self: center; margin-bottom: 8px; }
-.hub-bubbles { display: flex; flex-direction: column; gap: 4px; }
+.hub-bubbles { display: flex; flex-direction: column; gap: 4px; container-type: inline-size; }
 .hub-day { align-self: center; font-size: 11px; color: var(--faint); margin: 10px 0 4px; }
 .hub-bubble {
   max-width: min(72%, 680px); padding: 7px 11px; border-radius: 16px; line-height: 1.35; user-select: text;
@@ -89,7 +89,7 @@
 .hub-bubble.failed { background: var(--bad); }
 .hub-from { font-size: 11px; font-weight: 600; color: var(--muted); }
 .hub-status { font-size: 11px; opacity: 0.8; }
-.hub-pic { max-width: 260px; max-height: 260px; border-radius: 10px; background: rgba(0, 0, 0, 0.08); min-width: 60px; min-height: 60px; }
+.hub-pic { align-self: flex-start; object-fit: contain; max-width: min(260px, calc(72cqw - 28px)); max-height: 260px; border-radius: 10px; background: rgba(0, 0, 0, 0.08); min-width: 60px; min-height: 60px; }
 .hub-group-note { padding: 10px 14px; border-top: 1px solid var(--line); text-align: center; }
 .hub-group-note[hidden], .hub-compose-row[hidden] { display: none; }
 .hub-compose-row { display: flex; gap: 8px; align-items: flex-end; padding: 10px 14px; border-top: 1px solid var(--line); }
