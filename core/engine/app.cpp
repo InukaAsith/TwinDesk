@@ -4537,6 +4537,7 @@ private:
   void page(const char *channel, const Json &v) { if (win_) in(Json{{"c", channel}, {"a", Json::List{v}}}); }
 
   void open(const std::string &tab = "") {
+    if (stopping_) return;
     if (win_) {
       window_->send("win.show", Json{{"id", win_}, {"on", true}, {"focus", true}});
       if (minimized_) window_->send("win.set", Json{{"id", win_}, {"k", "min"}, {"v", false}});
@@ -4544,19 +4545,33 @@ private:
       if (!tab.empty()) loaded_ ? page("go", tab) : void(go_ = tab);
       return;
     }
+    const fs::path folder = several_ ? app_ / "mesh" : app_, html = folder / (kMac ? "control.html" : "app.html");
+    std::string bridge, preload, more;
+    try {
+      slurp(html); // the page must be there and readable
+      bridge = slurp(app_ / ".." / "core" / "shell" / "page" / "bridge.js");
+      preload = slurp(folder / (kMac ? "preload-control.js" : "preload-app.js"));
+      if (!kMac && fullKvm_) more = ",function(require,process,exports,module){" + slurp(app_ / "fullkvm" / "preload.js") + "\n}"; // its tab's calls
+    } catch (const std::runtime_error &e) {
+      log(e.what());
+      if (std::exchange(missingMainTold_, true)) return;
+      const char *launcher = kWin ? getenv("PORTABLE_EXECUTABLE_FILE") : nullptr;
+      return window_->call("message", Json{{"type", "error"}, {"title", "TwinDesk"}, {"buttons", Json::List{words_("OK")}},
+        {"message", words_("Some of TwinDesk’s files are missing or can’t be read.")},
+        {"detail", words_(launcher && *launcher ? "Quit TwinDesk, then open TwinDesk Portable again to restore its files." : "Install TwinDesk again to restore its files.")}},
+        [](const Json &) {});
+    }
     appSystem_->looked();
     win_ = ++ids_, loaded_ = shown_ = minimized_ = maximized_ = false, go_ = tab, token_ = randomHex(24);
     const Json &b = settings_["windows"]["main"], &area = sys_["displays"].at(0)["workArea"];
     const int w = b["width"].i(kMac ? 1060 : 900), h = b["height"].i(kMac ? 720 : 680);
     const int x = b["x"].kind() == Json::Number ? b["x"].i() : area["x"].i() + (area["width"].i(1280) - w) / 2, y = b["y"].kind() == Json::Number ? b["y"].i() : area["y"].i() + (area["height"].i(800) - h) / 2;
-    std::string bridge = slurp(app_ / ".." / "core" / "shell" / "page" / "bridge.js");
     bridge.erase(bridge.find_last_not_of(" \r\n\t") + 1);
     const Json env{{"platform", kWin ? "win32" : kMac ? "darwin" : "linux"}, {"arch", kArch}, {"edges", !kWin && !kMac}, {"log", true}, {"bar", Json()}};
-    const std::string more = !kMac && fullKvm_ ? ",function(require,process,exports,module){" + slurp(app_ / "fullkvm" / "preload.js") + "\n}" : ""; // its tab's calls
     window_->send("win.new", Json{{"id", win_}, {"x", x}, {"y", y}, {"width", w}, {"height", h}, {"title", "TwinDesk"}, {"frame", kMac}, {"titleBarStyle", kMac ? "hiddenInset" : "hidden"}, {"vibrancy", kMac && settings_["ui"]["style"].is("simple") ? "sidebar" : ""}, {"transparent", false},
       {"background", kMac ? "#00000000" : settings_["ui"]["style"].is("simple") ? (dark() ? "#1e1e1f" : "#f2f2f5") : dark() ? "#151518" : "#f2f2f5"}, {"top", false}, {"skipTaskbar", false}, {"focusable", true}, {"resizable", true}, {"minimizable", true},
       {"maximizable", true}, {"contentSize", false}, {"min", kMac ? Json::List{760, 520} : Json::List{720, 480}}, {"max", Json::List{0, 0}}, {"type", ""}, {"shadow", true}, {"parent", 0}, {"modal", false}, {"icon", picture(kIcon)}, {"partition", ""}, {"autoplay", false},
-      {"throttle", true}, {"token", token_}, {"script", bridge + "(" + Json(token_).text() + "," + env.text() + ",[function(require,process,exports,module){" + slurp((several_ ? app_ / "mesh" : app_) / (kMac ? "preload-control.js" : "preload-app.js")) + "\n}" + more + "]);"}});
+      {"throttle", true}, {"token", token_}, {"script", bridge + "(" + Json(token_).text() + "," + env.text() + ",[function(require,process,exports,module){" + preload + "\n}" + more + "]);"}});
     const Json l = look();
     std::vector<std::pair<std::string, std::string>> q;
     const auto add = [&](const char *k, const std::string &v) { q.push_back({k, v}); };
@@ -4570,7 +4585,7 @@ private:
       const Json more = plug_->query();
       for (const auto &[k, v] : more.map()) add(k.c_str(), v.s());
     }
-    window_->send("win.load", Json{{"id", win_}, {"url", pageUrl((several_ ? app_ / "mesh" : app_) / (kMac ? "control.html" : "app.html"), q)}});
+    window_->send("win.load", Json{{"id", win_}, {"url", pageUrl(html, q)}});
   }
   // As a PNG, whatever it is. Waits for the window: asked for while starting, kept after.
   const std::string &picture(const std::string &name) {
@@ -5390,6 +5405,7 @@ private:
   bool one_ = false; // everything through one port: as it was at the start
   int64_t invitedUntil_ = 0, qrUntil_ = 0, crashed_ = 0;
   bool loaded_ = false, shown_ = false, maximized_ = false, minimized_ = false, again_ = false, stopping_ = false;
+  bool missingMainTold_ = false;
   RoleSwap in_, out_;
   std::unique_ptr<WindowPipe> window_;
   std::unique_ptr<Pages> pages_;
