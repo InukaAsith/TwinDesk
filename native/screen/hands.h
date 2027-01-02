@@ -43,6 +43,7 @@ public:
   struct Box { // the window's inside, and the picture
     double w = 0, h = 0, pw = 0, ph = 0;
     double cx = 0, cy = 0, cw = 0, ch = 0; // or only this part of the picture (0 to 1), pw × ph large: outside it the rest goes on
+    double top = 0; // the title bar above it, not in h
   };
   std::function<void(const Hand &)> say; // set before the first
   Hands() = default;
@@ -244,6 +245,7 @@ private:
     }
   }
   static bool place(double px, double py, const Box &b, bool outside, double &x, double &y) {
+    py -= b.top;
     if (b.w <= 0 || b.h <= 0 || b.pw <= 0 || b.ph <= 0) return false;
     const double by = std::min(b.w / b.pw, b.h / b.ph), w = b.pw * by, h = b.ph * by;
     const double u = (px - (b.w - w) / 2) / w, v = (py - (b.h - h) / 2) / h;

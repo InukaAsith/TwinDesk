@@ -732,6 +732,7 @@
   "Join every device automatically": "ضم كل الأجهزة تلقائيًا",
   "Joining": "جارٍ الانضمام",
   "Joining {ssid}…": "جارٍ الانضمام إلى {ssid}…",
+  "Hide bar": "إخفاء الشريط",
   "Keep on top": "إبقاء في المقدمة",
   "Wake and unlock the phone to open this app.": "افتح قفل الهاتف لفتح هذا التطبيق.",
   "Keep phone screen off while using apps": "إبقاء شاشة الهاتف مطفأة أثناء استخدام التطبيقات",

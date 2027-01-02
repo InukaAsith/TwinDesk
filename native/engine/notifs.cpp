@@ -364,6 +364,16 @@ void Notifs::clear() {
   history_ = Json::List{};
   h_.change();
 }
+void Notifs::remove(const Json &ids) {
+  auto &l = history_.items();
+  Json out = Json::List{};
+  const auto at = std::stable_partition(l.begin(), l.end(), [&](const Json &h) { return std::none_of(ids.list().begin(), ids.list().end(), [&](const Json &id) { return h["id"].is(id.s()); }); });
+  for (auto x = at; x != l.end(); ++x) out.push(std::move(*x));
+  if (out.list().empty()) return;
+  l.erase(at, l.end());
+  if (h_.removed) h_.removed(out);
+  h_.change();
+}
 
 // ---- the page ----
 

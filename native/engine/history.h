@@ -35,6 +35,7 @@ public:
   Json unlock(int64_t now); // everything kept, newest first
   void prune(int64_t now); // old lines go without being opened
   void clear();
+  void remove(const Json &items); // these alone; of a copied text every one of it, as the page shows one
 
 private:
   std::string pub() const; // "": none yet
@@ -77,6 +78,8 @@ public:
   void remembered(const clip::Item &top); // the newest in Recent, after each copy
   void fresh(const Json &items);
   void cleared(What w);
+  void removed(const clip::Item &i);
+  void removed(const Json &notifs);
 
   // {do: 'set', save, days} | {do: 'unlock', what: 'clip'|'notifs'} | {do: 'clear'}. done: the view, once it's done.
   void act(const Json &r, std::function<void(const Json &)> done = {});

@@ -161,6 +161,30 @@ fragment float4 frag(V v [[stage_in]], texture2d<float> y [[texture(0)]], textur
 - (void)tabletProximity:(NSEvent *)e { [self to:e]; }
 @end
 
+// The toolbar, in the system's title bar.
+@interface TDStrip : NSView
+@property(nonatomic, copy) void (^mouse)(NSEvent *);
+@end
+@implementation TDStrip
+- (BOOL)isFlipped { return YES; }
+- (BOOL)acceptsFirstMouse:(NSEvent *)e { return YES; }
+- (BOOL)mouseDownCanMoveWindow { return NO; }
+- (void)updateTrackingAreas {
+  for (NSTrackingArea *a in self.trackingAreas.copy) [self removeTrackingArea:a];
+  [self addTrackingArea:[[NSTrackingArea alloc] initWithRect:NSZeroRect
+                                                     options:NSTrackingMouseMoved | NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways | NSTrackingInVisibleRect
+                                                       owner:self
+                                                    userInfo:nil]];
+  [super updateTrackingAreas];
+}
+- (void)mouseMoved:(NSEvent *)e { if (self.mouse) self.mouse(e); }
+- (void)mouseEntered:(NSEvent *)e { if (self.mouse) self.mouse(e); }
+- (void)mouseExited:(NSEvent *)e { if (self.mouse) self.mouse(e); }
+- (void)mouseDown:(NSEvent *)e { if (self.mouse) self.mouse(e); }
+- (void)mouseDragged:(NSEvent *)e { if (self.mouse) self.mouse(e); }
+- (void)mouseUp:(NSEvent *)e { if (self.mouse) self.mouse(e); }
+@end
+
 namespace td {
 
 // A Mac's key number as a key's USB number (Carbon's kVK_…). 0: none.
@@ -242,11 +266,20 @@ public:
     }
     listen();
     if (kind == Screen) {
-      overlay_.pressed = [this](const std::string &id) {
+      strip_.frame(Overlay::Frame::Buttons);
+      overlay_.pressed = strip_.pressed = [this](const std::string &id) {
         if (id == "pin") return top(window_.level != NSFloatingWindowLevel);
         if (id == "full") return [window_ toggleFullScreen:nil];
         if (auto fn = press_) fn(id);
       };
+      window_.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua]; // the buttons are drawn for a dark one
+      buttons_ = [[TDStrip alloc] initWithFrame:NSMakeRect(0, 0, 10, 28)];
+      buttons_.wantsLayer = YES;
+      buttons_.mouse = ^(NSEvent *e) { stripped(e); };
+      NSTitlebarAccessoryViewController *bar = [NSTitlebarAccessoryViewController new];
+      bar.layoutAttribute = NSLayoutAttributeRight;
+      bar.view = buttons_;
+      [window_ addTitlebarAccessoryViewController:bar];
       timer_ = [NSTimer timerWithTimeInterval:1.0 / 60 repeats:YES block:^(NSTimer *) { paint(); }];
       [NSRunLoop.mainRunLoop addTimer:timer_ forMode:NSRunLoopCommonModes];
     }
@@ -260,7 +293,7 @@ public:
     if (cache_) CFRelease(cache_);
     [timer_ invalidate];
     if (ups_) [NSEvent removeMonitor:ups_];
-    picture_.drop = nil, picture_.drag = nil;
+    picture_.drop = nil, picture_.drag = nil, buttons_.mouse = nil;
     picture_.key = nil, picture_.mouse = nil, picture_.bare = nil;
     window_.delegate = nil;
     [window_ orderOut:nil];
@@ -291,7 +324,7 @@ public:
   // From here to frame() on the main thread, as AppKit wants.
   void over(const Json &look) override {
     if (!window_ || kind_ != Screen) return;
-    overlay_.set(look);
+    overlay_.set(look), strip_.set(look);
     paint(); // update button geometry before the next event
   }
   void onWindow(std::function<void(const char *)> fn) override {
@@ -378,7 +411,7 @@ public:
   void full(bool on) override {
     if (window_ && on != ((window_.styleMask & NSWindowStyleMaskFullScreen) != 0)) [window_ toggleFullScreen:nil];
   }
-  void top(bool on) override { overlay_.pinned(on); window_.level = on ? NSFloatingWindowLevel : NSNormalWindowLevel; }
+  void top(bool on) override { overlay_.pinned(on), strip_.pinned(on); window_.level = on ? NSFloatingWindowLevel : NSNormalWindowLevel; }
 
   void generate(bool on) override {
     if (kind_ != Screen || !window_) return;
@@ -448,7 +481,31 @@ private:
     const NSSize b = picture_.bounds.size;
     overlay_.size(int(b.width * k), int(b.height * k), k);
     const auto t = now();
+    const bool full = (window_.styleMask & NSWindowStyleMaskFullScreen) != 0;
+    overlay_.state(full, false, true);
     if (overlay_.due(t)) sheets(layer_, overlay_.draw(t), k);
+    // The title bar's: in full screen the one over the picture is there instead. Its name and the three buttons need the rest.
+    buttons_.hidden = full;
+    if (full) return;
+    strip_.state(false, false, window_.isKeyWindow);
+    strip_.size(int(std::max<CGFloat>(0, window_.frame.size.width - 160) * k), int(std::max<CGFloat>(20, buttons_.bounds.size.height) * k), k);
+    if (!strip_.due(t)) return;
+    const auto &l = strip_.draw(t);
+    if (const CGFloat w = std::max(1, strip_.wide()) / k; std::fabs(buttons_.frame.size.width - w) > 0.5) [buttons_ setFrameSize:NSMakeSize(w, buttons_.frame.size.height)];
+    sheets(buttons_.layer, l, k);
+  }
+  void stripped(NSEvent *e) {
+    const NSPoint p = [buttons_ convertPoint:e.locationInWindow fromView:nil];
+    const double k = window_.backingScaleFactor;
+    switch (e.type) {
+      case NSEventTypeMouseExited: strip_.left(now()); break;
+      case NSEventTypeLeftMouseDown: strip_.button(0, true, p.x * k, p.y * k); break;
+      case NSEventTypeLeftMouseUp: strip_.button(0, false, p.x * k, p.y * k); break;
+      default: strip_.move(p.x * k, p.y * k, e.type == NSEventTypeLeftMouseDragged, now());
+    }
+    const std::string hint = strip_.hint();
+    NSString *tip = hint.empty() ? nil : @(hint.c_str());
+    if (tip != buttons_.toolTip && ![tip isEqualToString:buttons_.toolTip]) buttons_.toolTip = tip;
   }
 
   void listen() {
@@ -733,7 +790,8 @@ private:
   At said_;
   bool reported_ = false;
   std::function<void(const At &)> at_;
-  Overlay overlay_;
+  Overlay overlay_, strip_; // over the picture, and in the title bar
+  TDStrip *buttons_ = nil;
   NSTimer *timer_ = nil;
   Hands hands_;
   int penBits_ = 0;                       // what of it is down, as in a page's buttons
