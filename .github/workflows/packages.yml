@@ -8,17 +8,23 @@ on:
         description: Release to put the files on (e.g. v4.0.0, a draft). Empty = run artifacts only.
         required: false
         default: ''
+      arm_from:
+        description: Only try Windows on ARM, with the files of this run (its number).
+        required: false
+        default: ''
   push:
     branches: [main]
     paths: ['core/**', 'windows/**', 'android/app/**', 'shared/**', 'web/**', 'windows-helper/**', '.github/workflows/packages.yml', '!core/*/linux/**']
 permissions:
   contents: write
+  actions: read
 env:
   VERSION: 4.0.0
   TWINDESK_VERSION: 4.0.0
   OLD: v3.6.5
 jobs:
   windows:
+    if: ${{ !inputs.arm_from }}
     runs-on: windows-2022
     timeout-minutes: 75
     steps:
@@ -97,12 +103,13 @@ jobs:
   # Windows on ARM: the ARM files over the ARM ones people have.
   windows-arm:
     needs: windows
+    if: ${{ !cancelled() && (needs.windows.result == 'success' || inputs.arm_from) }}
     runs-on: windows-11-arm
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { pattern: 'TwinDesk-4-Windows-*', merge-multiple: true, path: new }
+        with: { pattern: 'TwinDesk-4-Windows-*', merge-multiple: true, path: new, run-id: '${{ inputs.arm_from || github.run_id }}', github-token: '${{ github.token }}' }
       - shell: pwsh
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
@@ -145,6 +152,7 @@ jobs:
           core/shell/test/installer.ps1 (Resolve-Path "new/TwinDesk-FullKVM-Setup-$env:VERSION.exe") (Resolve-Path "old/TwinDesk-FullKVM-Setup-$v.exe") $env:VERSION
           core/shell/test/installer-pro.ps1 (Resolve-Path "new/TwinDesk-FullKVM-Setup-$env:VERSION.exe") (Resolve-Path "old/TwinDesk-FullKVM-Setup-$v.exe")
   android:
+    if: ${{ !inputs.arm_from }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -187,7 +195,7 @@ jobs:
         run: gh release upload "${{ inputs.tag }}" android/dist/TwinDesk-*.apk --clobber
   # The disk images, one on a Mac of each kind: signed as the one people have, and put over it. By hand only: Macs are few.
   mac:
-    if: github.event_name == 'workflow_dispatch'
+    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.arm_from }}
     env: { TAG: '${{ inputs.tag }}' }
     strategy:
       fail-fast: false

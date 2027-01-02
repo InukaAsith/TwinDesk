@@ -5,7 +5,15 @@ param($new, $old, $version)
 $ErrorActionPreference = 'Stop'
 $at = "$env:ProgramFiles\TwinDesk"; $data = "$env:APPDATA\MacShare"
 function Entry { @(Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'TwinDesk*' }) }
-function Put($exe) { $p = Start-Process $exe -ArgumentList '/S' -PassThru; if (!$p.WaitForExit(240000)) { throw "$exe doesn't end" }; if ($p.ExitCode) { throw "$exe ended with $($p.ExitCode)" } }
+function Put($exe) {
+  $t = Get-Date; $p = Start-Process $exe -ArgumentList '/S' -PassThru
+  if (!$p.WaitForExit(240000)) {
+    Get-CimInstance Win32_Process | Where-Object { $_.CreationDate -ge $t } | Sort-Object CreationDate | ForEach-Object { "  $($_.CreationDate.ToString('HH:mm:ss')) $($_.ProcessId) of $($_.ParentProcessId): $($_.Name) $($_.CommandLine)" } | Out-Host
+    throw "$exe doesn't end"
+  }
+  if ($p.ExitCode) { throw "$exe ended with $($p.ExitCode)" }
+  "  $(Split-Path $exe -Leaf): $([int]((Get-Date) - $t).TotalSeconds) s" | Out-Host
+}
 function Ours { @(Get-Process | Where-Object { $_.Path -like "$at\*" }) }
 function Runs {
   Start-Process "$at\TwinDesk.exe"
