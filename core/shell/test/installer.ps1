@@ -4,7 +4,7 @@
 param($new, $old, $version)
 $ErrorActionPreference = 'Stop'
 $at = "$env:ProgramFiles\TwinDesk"; $data = "$env:APPDATA\MacShare"
-function Entry { @(Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'TwinDesk*' }) }
+function Entry { @(Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'TwinDesk*' }) }
 function Put($exe) { $p = Start-Process $exe -ArgumentList '/S' -PassThru; if (!$p.WaitForExit(240000)) { throw "$exe doesn't end" }; if ($p.ExitCode) { throw "$exe ended with $($p.ExitCode)" } }
 function Ours { @(Get-Process | Where-Object { $_.Path -like "$at\*" }) }
 function Runs {
@@ -17,7 +17,14 @@ function Runs {
   if (!(Get-Process -Id $c.OwningProcess -ErrorAction SilentlyContinue)) { Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -ErrorAction SilentlyContinue | Select-Object -First 2 | ForEach-Object Message; throw 'it ended by itself' }
   (Get-Process -Id $c.OwningProcess).Name
 }
+# Where the one that's installed is: its entry says it (on ARM the installer, a 32-bit program, may not take the usual folder).
+function At {
+  $f = "$((Entry)[0].UninstallString)" -replace '^"([^"]+)".*$', '$1' | Split-Path
+  if (!(Test-Path "$f\TwinDesk.exe")) { throw "no TwinDesk.exe in '$f': $(Entry | Out-String)$(Get-ChildItem $f, "$env:ProgramFiles\TwinDesk", "${env:ProgramFiles(x86)}\TwinDesk" -ErrorAction SilentlyContinue | Out-String)" }
+  $f
+}
 Put $old
+$at = At; "it is in $at"
 "the old one: $((Entry).DisplayVersion), run by $(Runs)"
 $id = (Get-Content "$data\device.json" -Raw | ConvertFrom-Json).id
 if (!$id) { throw 'the old one kept no device id' }
@@ -25,6 +32,7 @@ $cert = (Get-ChildItem $data -File | Where-Object { $_.Name -match 'identity|cer
 Put $new # over the one that runs
 $e = Entry
 if ($e.Count -ne 1 -or $e[0].DisplayVersion -ne $version) { throw "Installed apps: $($e.DisplayName -join ', ') $($e.DisplayVersion -join ', ')" }
+if ((At) -ne $at) { throw "the new one went to $(At), the old one was in $at" }
 if (Test-Path "$at\resources\app\app.pack") { throw 'the old app is still there' }
 if (Get-ChildItem $at -Filter '*.pak') { throw 'Electron is still there' }
 $by = Runs
