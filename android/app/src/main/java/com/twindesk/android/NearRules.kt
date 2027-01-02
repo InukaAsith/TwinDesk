@@ -45,7 +45,9 @@ data class NearClock(val key: ByteArray, val n: Long, val left: Long, val step: 
 // each judged by the median of its readings: near at `enter` dBm; away after AWAY_LOOKS looks in a row
 // under `leave`, or with nothing heard (the gap between the two levels, and the second look, keep it
 // from flapping). It also says when the next look is due: soon while something changes, seldom while
-// nothing does. No look for STALE_MS (a sleeping phone isn't woken for one) is unknown: away, until one.
+// nothing does, and more seldom still while the phone hasn't moved (`still`: Near.kt has Android's motion
+// sensor armed): then only the computer could have. A look that's overdue by LATE_MS (a sleeping phone isn't
+// woken for one) leaves it unknown: away, until one.
 class NearMeter(private var enter: Int, private var leave: Int) {
     companion object {
         const val NEED = 3 // readings that end a look early
@@ -54,7 +56,11 @@ class NearMeter(private var enter: Int, private var leave: Int) {
         const val SOON_MS = 15_000L // never more often: Android refuses an app's sixth scan in 30 s, Ble.kt's among them
         const val NEAR_MS = 60_000L // near, nothing changing
         const val AWAY_MS = 120_000L // away for a while (the screen coming on looks at once)
+        const val STILL_MS = 300_000L // the phone hasn't moved (#1027)
+        const val STILL_WEAK_MS = 120_000L // … but the signal is near the edge
         const val STALE_MS = 100_000L
+        const val LATE_MS = STALE_MS - NEAR_MS
+        const val AFTER_MOVE = 2 // looks after a motion before it counts as still again: it may have only begun
         const val MARGIN = 6
         const val DESK_DEFAULT = -56
 
@@ -71,10 +77,28 @@ class NearMeter(private var enter: Int, private var leave: Int) {
     private var last: Int? = null
     private var same = 0 // looks in a row that changed nothing
     private var bad = 0 // while near: looks in a row that say away
+    private var moves = 0 // looks still owed to the last motion
+    var still = false // the motion sensor is armed, and hasn't fired since the last look
     var near = false; private set
     var why = "searching"; private set
 
-    fun reset() { lastAt = -1; last = null; same = 0; bad = 0; near = false; why = "searching" }
+    // Nothing changes: from here on a motion is worth waiting for.
+    val settled get() = bad == 0 && moves == 0 && lastAt >= 0 && same >= (if (near) 3 else 8)
+
+    fun reset() { lastAt = -1; last = null; same = 0; bad = 0; moves = 0; still = false; near = false; why = "searching" }
+
+    // The phone moved: how long until the look that's due. Never sooner after the last one than without the
+    // sensor, so a phone carried about all day costs what it did; after a while at rest that's now.
+    fun moved(at: Long): Long {
+        eval(at)
+        still = false
+        if (lastAt < 0) return 0
+        moves = AFTER_MOVE
+        val step = next()
+        val wait = (lastAt + step - at).coerceIn(0, step)
+        lastAt = maxOf(lastAt, at - step) // what it said holds until that look is overdue
+        return wait
+    }
 
     fun set(levels: Pair<Int, Int>) {
         if (levels.first == enter && levels.second == leave) return
@@ -88,6 +112,7 @@ class NearMeter(private var enter: Int, private var leave: Int) {
         val v = median(rssi)
         lastAt = at
         last = v
+        if (moves > 0) moves--
         if (near) {
             if (v != null && v >= leave) { bad = 0; same++ }
             else if (++bad >= AWAY_LOOKS) { near = false; why = if (v == null) "lost" else "far"; bad = 0; same = 0 }
@@ -97,16 +122,19 @@ class NearMeter(private var enter: Int, private var leave: Int) {
     }
 
     // Too long since the last look? Then what it said isn't known any more.
-    fun stale(at: Long) = lastAt >= 0 && at - lastAt > (if (near) STALE_MS else AWAY_MS + STALE_MS)
+    fun stale(at: Long) = lastAt >= 0 && at - lastAt > (if (still && settled) next() + LATE_MS else if (near) STALE_MS else AWAY_MS + STALE_MS)
     fun eval(at: Long): Boolean {
-        if (near && stale(at)) { near = false; why = "searching"; bad = 0; same = 0 }
+        if (near && stale(at)) { near = false; why = "searching"; bad = 0; same = 0; still = false }
         return near
     }
+
+    private val weak get() = (last ?: 0) < leave + MARGIN
 
     // How long after a look the next one is due.
     fun next(): Long = when {
         lastAt < 0 || bad > 0 -> SOON_MS
-        near -> if (same < 1) SOON_MS else if (same < 3 || (last ?: 0) < leave + MARGIN) 2 * SOON_MS else NEAR_MS
+        still && settled -> if (near && weak) STILL_WEAK_MS else STILL_MS
+        near -> if (same < 1) SOON_MS else if (same < 3 || weak) 2 * SOON_MS else NEAR_MS
         else -> if (same < 4) SOON_MS else if (same < 8) NEAR_MS else AWAY_MS
     }
 }

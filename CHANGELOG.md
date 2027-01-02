@@ -13,6 +13,9 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 Bugs from the issues and pull requests that TwinDesk 4 still had:
 
+- **Android, less battery** (#1027, after #1030 by [@bercedev](https://github.com/bercedev)): *When this phone isn't near* by Bluetooth scans every 5 minutes
+  instead of every minute while the phone lies still, and looks when it's picked up. With the screen off and the computer not there, TwinDesk tries
+  to get back to it less and less often, to every 4 minutes, and at once on another network. The phone's state is no longer looked up every minute with the screen off.
 - **Linux on Wayland:** the pointer goes over all your monitors again, not over one of 1920 × 1080 (#183).
 - **Windows with a VPN on:** TwinDesk reaches the devices on your own network, also when the VPN takes that network's route (#1008, #1009 by [@Furqan136](https://github.com/Furqan136)).
 - **Phone apps:** a lock screen that only needs a swipe is opened before the app's window starts (#894, #1002 by [@anonysoul](https://github.com/anonysoul)).
