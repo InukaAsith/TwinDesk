@@ -117,12 +117,28 @@
   // sent to that address reaches only one of them: a second row would do nothing. The paired ones stay.
   // TwinDesk 4: whether the screen's picture goes through TdStream or WebRTC. set(true) is WebRTC. On Share screen it's for
   // what this computer sends, on Receive screen for what it shows; either one's WebRTC counts. Render(webrtc, there).
+  // TdStream's sign: a play button, and its glass behind it. In the colour of the text around it.
+  UI.tdMark = (size = 16) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><path d="M3.500 4.500v15L15 12z" opacity=".35"/><path d="M9.500 5.500v13L20.500 12z"/></svg>`;
+  // Under the list of a page's sections, at the bottom of the window: what carries its picture. Only while it's TdStream.
+  const powered = (row, on) => {
+    const list = row.closest('.sections.tabs')?.querySelector('.sec-nav');
+    if (!list) return;
+    let p = list.querySelector('.td-by');
+    if (!p && on) {
+      p = UI.el('div', { class: 'td-by' });
+      p.innerHTML = `<small></small><b data-literal>${UI.tdMark(21)}TdStream</b>`;
+      p.firstChild.textContent = tr('Powered by');
+      list.append(p);
+    }
+    if (p) p.hidden = !on;
+  };
   UI.wayRow = (set) => {
     const pick = UI.segmented([{ value: false, label: 'TdStream' }, { value: true, label: 'WebRTC' }], (v) => { pick.set(v); set(v); });
     const row = UI.row(tr('Stream'), '', [pick]);
     row.render = (v, there) => {
       row.hidden = !there;
       pick.set(!!v);
+      powered(row, there && !v);
       row.setHint(v ? tr('The way web browsers do it') : tr('TwinDesk’s own, the fastest. Where it can’t get through, WebRTC takes over'));
     };
     return row;

@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. TwinDesk Web in Korean (web/lang/pick.js loads it).
 window.TwinDeskWeb = { lang: 'ko', messages: {
+  "Powered by": "제공 기술",
   "Another device uses {name}’s apps now.": "지금 다른 기기에서 {name}의 앱을 사용하고 있습니다.",
   "No tiles on this page yet.": "이 페이지에는 아직 타일이 없습니다.",
   "Opacity": "불투명도",

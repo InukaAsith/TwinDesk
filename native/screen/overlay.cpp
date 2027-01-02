@@ -87,6 +87,19 @@ void icon(Brush &b, const std::string &id, double x, double y, double size, doub
   const double u = size / 16;
   b.each(x - 1, y - 1, size + 2, size + 2, [&](uint32_t &d, double i, double j) { over(d, c, std::clamp(thick / 2 + 0.5 - far(id, (i - x) / u, (j - y) / u) * u, 0.0, 1.0)); });
 }
+// TdStream's sign, as UI.tdMark has it (shared/ui-home.js): a play button, and its glass behind it. On a square of 24.
+double play(double x, double y, double l, double t, double b, double r) { // how far outside its edge; round by 1.5
+  const double m = (t + b) / 2, d = along(x, y, {{l, t}, {l, b}, {r, m}, {l, t}});
+  return (x > l && std::fabs(y - m) < (b - t) / 2 * (r - x) / (r - l) ? -d : d) - 1.5;
+}
+void sign(Brush &b, double x, double y, double size, const Color &c) {
+  const double u = size / 24;
+  b.each(x, y, size, size, [&](uint32_t &d, double i, double j) {
+    const double px = (i - x) / u, py = (j - y) / u;
+    const double front = std::clamp(0.5 - play(px, py, 9.5, 5.5, 18.5, 20.5) * u, 0.0, 1.0), back = std::clamp(0.5 - play(px, py, 3.5, 4.5, 19.5, 15) * u, 0.0, 1.0);
+    over(d, c, front + (1 - front) * back * 0.35);
+  });
+}
 Sheet sheet(double x, double y, double w, double h, uint64_t version) {
   Sheet s;
   s.x = int(std::lround(x)), s.y = int(std::lround(y)), s.w = std::max(1, int(std::ceil(w))), s.h = std::max(1, int(std::ceil(h)));
@@ -315,7 +328,22 @@ void Overlay::build() {
     b.box((w - bw) / 2, by, bw, bh, 99 * k, rgb(127, 127, 127, hot_ == kClose ? 0.42 : 0.28));
     b.ink(word, (w - word.w) / 2, by + px(8), rgb(0xf3, 0xf3, 0xf3));
     close_ = {s.x + (w - bw) / 2, s.y + by, bw, bh};
+    const double under = s.y + h;
     fixed_.push_back(std::move(s));
+    // What will carry the picture, small at the bottom, where there's room for it.
+    if (!wait["by"].s().empty()) {
+      const Ink small = fonts().text(wait["by"].s(), 10.5 * k, 1.2, false, 0, true), name = fonts().text("TdStream", 23 * k, 1.2, false, 0, true);
+      const double mark = px(24), bold = std::max(1.0, px(0.7)), line = mark + px(7) + name.w + bold, high = small.h + px(3) + name.h, y = h_ - px(26) - high;
+      if (y > under + px(18) && std::max(line, double(small.w)) < w_) {
+        const double wide = std::max(line, double(small.w)), x = (wide - line) / 2;
+        Sheet m = sheet((w_ - wide) / 2, y, wide, high, ++last_);
+        Brush b{m};
+        b.ink(small, (wide - small.w) / 2, 0, white(0.45));
+        sign(b, x, small.h + px(3) + (name.h - mark) / 2, mark, white(0.7));
+        for (const double by : {0.0, bold}) b.ink(name, x + mark + px(7) + by, small.h + px(3), white(0.55)); // twice: bold
+        fixed_.push_back(std::move(m));
+      }
+    }
   }
   if (const std::string &numbers = look_["numbers"].s(); !numbers.empty()) {
     const Ink text = fonts().text(numbers, 12 * k, 1.4, true, 0, false);

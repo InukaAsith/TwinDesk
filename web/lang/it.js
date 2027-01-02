@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. TwinDesk Web in Italian (web/lang/pick.js loads it).
 window.TwinDeskWeb = { lang: 'it', messages: {
+  "Powered by": "Basato su",
   "Another device uses {name}’s apps now.": "Un altro dispositivo sta usando le app di {name}.",
   "No tiles on this page yet.": "Ancora nessun riquadro in questa pagina.",
   "Opacity": "Opacità",

@@ -240,6 +240,7 @@
   });
 
   api.on('status', (s) => {
+    if (s.tds) { document.getElementById('by').hidden = false; return; }
     if (s.via) {
       const el = document.getElementById('via');
       el.textContent = s.via === 'usb' ? 'USB' : 'Wi-Fi';

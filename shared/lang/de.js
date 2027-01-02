@@ -3,6 +3,15 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["de"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.": "Ohne Randwiderstand erreicht der Mauszeiger den nächsten Bildschirm in {now} ms. In 3.4 waren es {was} ms.",
+  "Pictures never wait in line. You always see the newest one.": "Bilder stehen nie Schlange. Du siehst immer das neueste.",
+  "Powered by": "Läuft mit",
+  "TwinDesk 4 is fully native": "TwinDesk 4 ist vollständig nativ",
+  "Rewritten in C++ and Rust. No Electron, no Node.js.": "Neu geschrieben in C++ und Rust. Kein Electron, kein Node.js.",
+  "Up to 100 times faster than TwinDesk 3.4": "Bis zu 100-mal schneller als TwinDesk 3.4",
+  "The fastest screen sharing and remote desktop.": "Die schnellste Bildschirmfreigabe und Fernsteuerung.",
+  "The fastest KVM": "Der schnellste KVM",
+  "Flick from this computer": "Flick von diesem Computer",
   "Allow this device to open apps": "Diesem Gerät erlauben, Apps zu öffnen",
   "Opens this computer’s apps there, each in a window of its own. Needs control.": "Öffnet die Apps dieses Computers dort, jede in einem eigenen Fenster. Braucht die Steuerung.",
   "The service will restart briefly. Your settings and pairings will stay the same.": "Der Dienst startet kurz neu. Einstellungen und Kopplungen bleiben erhalten.",
@@ -3174,8 +3183,6 @@
   "Load plugin": "Plugin laden",
   "Select a .tdplugin file, or the twindesk-plugin.json file in a plugin’s folder": "Eine .tdplugin-Datei oder die twindesk-plugin.json im Ordner eines Plugins",
   "All plugins are up to date. Built-in features are updated with TwinDesk.": "Alle Plugins sind aktuell. Die in TwinDesk enthaltenen Funktionen werden mit TwinDesk aktualisiert.",
-  "Flick and plugins": "Flick und Plugins",
-  "Send files with a flick, and add what you like.": "Dateien mit einem Wisch senden und hinzufügen, was dir gefällt.",
   "Push a photo or file off the phone’s screen and it lands on this computer. Drag one over the screen edge here and it goes back.": "Schiebe ein Foto oder eine Datei vom Display des Telefons, und sie landet auf diesem Computer. Ziehe hier eine über den Bildschirmrand, und sie geht zurück.",
   "Music, files and devices at the top of the screen": "Musik, Dateien und Geräte oben am Bildschirm",
   "Agents that use this computer and your phone": "Agenten, die diesen Computer und dein Telefon bedienen",
@@ -4751,7 +4758,7 @@
   "Show the switches": "Show the switches",
   "Showing": "Showing",
   "Signing again: the certificate or Apple ID changed": "Signing again: the certificate or Apple ID changed",
-  "Skip": "Skip",
+  "Skip": "Überspringen",
   "Skip intro": "Skip intro",
   "Skipped: a free Apple ID runs 3 apps at a time.": "Skipped: a free Apple ID runs 3 apps at a time.",
   "Skipped: no app ID left this week.": "Skipped: no app ID left this week.",

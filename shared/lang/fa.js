@@ -3,6 +3,15 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["fa"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.": "بدون مقاومت لبه، نشانگر در {now} میلی‌ثانیه به صفحهٔ بعدی می‌رسد. در 3.4 این کار {was} میلی‌ثانیه طول می‌کشید.",
+  "Pictures never wait in line. You always see the newest one.": "تصویرها هرگز در صف نمی‌مانند. همیشه تازه‌ترین را می‌بینید.",
+  "Powered by": "با قدرت",
+  "TwinDesk 4 is fully native": "TwinDesk 4 کاملاً بومی است",
+  "Rewritten in C++ and Rust. No Electron, no Node.js.": "بازنویسی‌شده با C++ و Rust. بدون Electron و بدون Node.js.",
+  "Up to 100 times faster than TwinDesk 3.4": "تا ۱۰۰ برابر سریع‌تر از TwinDesk 3.4",
+  "The fastest screen sharing and remote desktop.": "سریع‌ترین اشتراک صفحه و دسکتاپ راه دور.",
+  "The fastest KVM": "سریع‌ترین KVM",
+  "Flick from this computer": "Flick از این رایانه",
   "Allow this device to open apps": "اجازه به این دستگاه برای باز کردن برنامه‌ها",
   "Opens this computer’s apps there, each in a window of its own. Needs control.": "برنامه‌های این رایانه را آنجا باز می‌کند، هرکدام در پنجره‌ای جداگانه. به کنترل نیاز دارد.",
   "KDE window sharing": "اشتراک‌گذاری پنجره KDE",
@@ -3168,8 +3177,6 @@
   "Load plugin": "بارگذاری افزونه",
   "Select a .tdplugin file, or the twindesk-plugin.json file in a plugin’s folder": "یک فایل .tdplugin یا فایل twindesk-plugin.json در پوشه افزونه را انتخاب کنید",
   "All plugins are up to date. Built-in features are updated with TwinDesk.": "همه افزونه‌ها به‌روز هستند. قابلیت‌های داخلی همراه با TwinDesk به‌روزرسانی می‌شوند.",
-  "Flick and plugins": "Flick و افزونه‌ها",
-  "Send files with a flick, and add what you like.": "فایل‌ها را با یک حرکت بفرستید و هر چه دوست دارید اضافه کنید.",
   "Push a photo or file off the phone’s screen and it lands on this computer. Drag one over the screen edge here and it goes back.": "یک عکس یا فایل را از صفحهٔ تلفن بیرون بکشید تا روی این رایانه بیاید. اینجا یکی را از لبهٔ صفحه رد کنید تا برگردد.",
   "Music, files and devices at the top of the screen": "موسیقی، فایل‌ها و دستگاه‌ها بالای صفحه",
   "Agents that use this computer and your phone": "عامل‌هایی که از این رایانه و تلفن شما استفاده می‌کنند",

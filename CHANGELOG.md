@@ -11,6 +11,11 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ## Unreleased
 
+- **What TwinDesk 4 is, in four pages:** native, TdStream, Flick with its switch for this computer, and the plugin store with Notchie. Once after the
+  update, and part of the setup on a new computer.
+- **TdStream has a sign.** At the bottom of Share screen and Receive screen, and in a shown screen's window, on the phone too, while there's no
+  picture yet. Not where the picture comes through WebRTC.
+
 Bugs from the issues and pull requests that TwinDesk 4 still had:
 
 - **Linux on Wayland:** the pointer goes over all your monitors again, not over one of 1920 × 1080 (#183).

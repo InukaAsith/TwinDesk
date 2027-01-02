@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. TwinDesk Web in Simplified Chinese (web/lang/pick.js loads it).
 window.TwinDeskWeb = { lang: 'zh-CN', messages: {
+  "Powered by": "技术支持",
   "Another device uses {name}’s apps now.": "另一台设备正在使用 {name} 的应用。",
   "No tiles on this page yet.": "此页面还没有磁贴。",
   "Opacity": "不透明度",

@@ -3,6 +3,15 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["fr"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.": "Sans résistance au bord, le pointeur atteint l’écran suivant en {now} ms. Il fallait {was} ms avec la 3.4.",
+  "Pictures never wait in line. You always see the newest one.": "Les images ne font jamais la queue. Vous voyez toujours la plus récente.",
+  "Powered by": "Propulsé par",
+  "TwinDesk 4 is fully native": "TwinDesk 4 est entièrement natif",
+  "Rewritten in C++ and Rust. No Electron, no Node.js.": "Réécrit en C++ et Rust. Sans Electron ni Node.js.",
+  "Up to 100 times faster than TwinDesk 3.4": "Jusqu’à 100 fois plus rapide que TwinDesk 3.4",
+  "The fastest screen sharing and remote desktop.": "Le partage d’écran et le bureau à distance les plus rapides.",
+  "The fastest KVM": "Le KVM le plus rapide",
+  "Flick from this computer": "Flick depuis cet ordinateur",
   "Allow this device to open apps": "Autoriser cet appareil à ouvrir des apps",
   "Opens this computer’s apps there, each in a window of its own. Needs control.": "Ouvre là-bas les apps de cet ordinateur, chacune dans sa propre fenêtre. Nécessite le contrôle.",
   "The service will restart briefly. Your settings and pairings will stay the same.": "Le service redémarrera brièvement. Vos réglages et vos jumelages seront conservés.",
@@ -3172,8 +3181,6 @@
   "Load plugin": "Charger un plugin",
   "Select a .tdplugin file, or the twindesk-plugin.json file in a plugin’s folder": "Sélectionnez un fichier .tdplugin, ou le fichier twindesk-plugin.json dans le dossier d’un plugin",
   "All plugins are up to date. Built-in features are updated with TwinDesk.": "Tous les plugins sont à jour. Les fonctions intégrées sont mises à jour avec TwinDesk.",
-  "Flick and plugins": "Flick et plugins",
-  "Send files with a flick, and add what you like.": "Envoyez des fichiers d’un geste et ajoutez ce qui vous plaît.",
   "Push a photo or file off the phone’s screen and it lands on this computer. Drag one over the screen edge here and it goes back.": "Poussez une photo ou un fichier hors de l’écran du téléphone, il arrive sur cet ordinateur. Faites-en glisser un au-delà du bord de l’écran ici, il repart.",
   "Music, files and devices at the top of the screen": "Musique, fichiers et appareils en haut de l’écran",
   "Agents that use this computer and your phone": "Des agents qui utilisent cet ordinateur et votre téléphone",

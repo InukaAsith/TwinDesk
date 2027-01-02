@@ -3,6 +3,15 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["si"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.": "දාර ප්‍රතිරෝධය නැතිව, දර්ශකය {now} ms කින් ඊළඟ තිරයට ළඟා වේ. 3.4 හි එයට {was} ms ගත විය.",
+  "Pictures never wait in line. You always see the newest one.": "පින්තූර කිසිවිට පෝලිමේ නොසිටී. ඔබ සැමවිට අලුත්ම එක දකී.",
+  "Powered by": "බලගන්වන්නේ",
+  "TwinDesk 4 is fully native": "TwinDesk 4 සම්පූර්ණයෙන්ම ස්වදේශීය (native) වේ",
+  "Rewritten in C++ and Rust. No Electron, no Node.js.": "C++ සහ Rust වලින් නැවත ලියා ඇත. Electron නැත, Node.js නැත.",
+  "Up to 100 times faster than TwinDesk 3.4": "TwinDesk 3.4 ට වඩා 100 ගුණයක් දක්වා වේගවත්",
+  "The fastest screen sharing and remote desktop.": "වේගවත්ම තිර බෙදාගැනීම සහ දුරස්ථ ඩෙස්ක්ටොප් එක.",
+  "The fastest KVM": "වේගවත්ම KVM",
+  "Flick from this computer": "මෙම පරිගණකයෙන් Flick",
   "Allow this device to open apps": "මෙම උපාංගයට apps විවෘත කිරීමට ඉඩ දෙන්න",
   "Opens this computer’s apps there, each in a window of its own. Needs control.": "මෙම පරිගණකයේ apps එහි විවෘත කරයි, එක් එක් app එක එහිම කවුළුවක. පාලනය අවශ්‍යයි.",
   "The service will restart briefly. Your settings and pairings will stay the same.": "සේවාව කෙටි වේලාවකට නැවත ආරම්භ වේ. ඔබගේ සැකසුම් සහ යුගල කිරීම් එලෙසම පවතී.",
@@ -3174,8 +3183,6 @@
   "Load plugin": "Plugin load කරන්න",
   "Select a .tdplugin file, or the twindesk-plugin.json file in a plugin’s folder": ".tdplugin ගොනුවක්, නැතහොත් plugin එකේ ෆෝල්ඩරයේ twindesk-plugin.json ගොනුව තෝරන්න",
   "All plugins are up to date. Built-in features are updated with TwinDesk.": "සියලු plugins යාවත්කාලීනයි. Built-in විශේෂාංග TwinDesk සමඟ යාවත්කාලීන වේ.",
-  "Flick and plugins": "Flick සහ ප්ලගින",
-  "Send files with a flick, and add what you like.": "එක් ඇදීමකින් ගොනු යවන්න, කැමති දේ එක් කරන්න.",
   "Push a photo or file off the phone’s screen and it lands on this computer. Drag one over the screen edge here and it goes back.": "ඡායාරූපයක් හෝ ගොනුවක් දුරකථන තිරයෙන් පිටතට තල්ලු කළ විට එය මෙම පරිගණකයට පැමිණේ. මෙහි තිරයේ දාරයෙන් එහාට ඇද දැමූ විට එය ආපසු යයි.",
   "Music, files and devices at the top of the screen": "තිරයේ ඉහළින් සංගීතය, ගොනු සහ උපාංග",
   "Agents that use this computer and your phone": "මෙම පරිගණකය සහ ඔබේ දුරකථනය භාවිත කරන ඒජන්තයින්",
@@ -4751,7 +4758,7 @@
   "Show the switches": "Show the switches",
   "Showing": "Showing",
   "Signing again: the certificate or Apple ID changed": "Signing again: the certificate or Apple ID changed",
-  "Skip": "Skip",
+  "Skip": "මඟ හරින්න",
   "Skip intro": "Skip intro",
   "Skipped: a free Apple ID runs 3 apps at a time.": "Skipped: a free Apple ID runs 3 apps at a time.",
   "Skipped: no app ID left this week.": "Skipped: no app ID left this week.",

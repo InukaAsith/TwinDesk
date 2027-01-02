@@ -26,12 +26,22 @@ const tour = read('shared/ui-tour.js');
 assert.match(tour, /if \(setup && TwinWelcome\.resume\(\)\) return;/);
 assert.match(tour, /if \(setup\) TwinWelcome\.start\(\); else start\(\);/);
 assert.ok(!/mode: 'intro'/.test(tour), 'no intro after an update');
+// TwinDesk 4's pages after an update: once for all of 4, and never again after a first start, which has them in the setup.
+assert.match(tour, /\{ v: '4', pages: true \}/);
+assert.match(tour, /if \(n && seen\.news !== version && !\(n\.pages && newsFor\(seen\.news\) === n\)\)/);
+assert.match(tour, /if \(n\.pages\) \{ if \(window\.TwinWelcome\) TwinWelcome\.news\(\); return; \}/);
 
 // The setup: the window's own calls, the real pairing code, no store names.
 const w = read('shared/ui-welcome.js');
 assert.match(w, /UI\.api\.pairRespond \? UI\.api\.pairRespond\(yes === true\) : UI\.api\.respondPair\(yes === true\)/);
 assert.match(w, /UI\.api\.qrPair\(\)/);
 assert.ok(!/Google Play|F-Droid|App Store/.test(w), 'no store names');
+const list = (re) => [...w.match(re)[1].matchAll(/'(\w+)'/g)].map((x) => x[1]);
+const pages = w.match(/const PAGES = \{ ([^}]+) \}/)[1].split(', ');
+for (const n of [...list(/const FOUR = \[([^\]]+)\]/), ...list(/const SETUP = \[([^\]]+)\]/)]) assert.ok(pages.includes(n), `a page for the step ${n}`);
+// Their pictures are in every installer: small ones.
+const pics = { 'flick-demo.webp': 280, 'plugin-notchie.webp': 8 };
+for (const [f, kb] of Object.entries(pics)) assert.ok(w.includes(f) && fs.statSync(path.join(ROOT, 'shared', f)).size < kb * 1024, `${f} stays under ${kb} KB`);
 
 // The intro stays light: no 3D, no filters, no blur.
 const intro = read('shared/ui-intro.js');

@@ -3,6 +3,15 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["id"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.": "Tanpa resistansi tepi, penunjuk mencapai layar berikutnya dalam {now} ms. Di 3.4 butuh {was} ms.",
+  "Pictures never wait in line. You always see the newest one.": "Gambar tidak pernah mengantre. Anda selalu melihat yang terbaru.",
+  "Powered by": "Didukung oleh",
+  "TwinDesk 4 is fully native": "TwinDesk 4 sepenuhnya native",
+  "Rewritten in C++ and Rust. No Electron, no Node.js.": "Ditulis ulang dalam C++ dan Rust. Tanpa Electron, tanpa Node.js.",
+  "Up to 100 times faster than TwinDesk 3.4": "Hingga 100 kali lebih cepat dari TwinDesk 3.4",
+  "The fastest screen sharing and remote desktop.": "Berbagi layar dan desktop jarak jauh tercepat.",
+  "The fastest KVM": "KVM tercepat",
+  "Flick from this computer": "Flick dari komputer ini",
   "Allow this device to open apps": "Izinkan perangkat ini membuka aplikasi",
   "Opens this computer’s apps there, each in a window of its own. Needs control.": "Membuka aplikasi komputer ini di sana, masing-masing di jendelanya sendiri. Memerlukan kontrol.",
   "The service will restart briefly. Your settings and pairings will stay the same.": "Layanan akan dimulai ulang sebentar. Pengaturan dan pemasangan perangkat Anda akan tetap tersimpan.",
@@ -3142,8 +3151,6 @@
   "Load plugin": "Load plugin",
   "Select a .tdplugin file, or the twindesk-plugin.json file in a plugin’s folder": "Select a .tdplugin file, or the twindesk-plugin.json file in a plugin’s folder",
   "All plugins are up to date. Built-in features are updated with TwinDesk.": "All plugins are up to date. Built-in features are updated with TwinDesk.",
-  "Flick and plugins": "Flick dan plugin",
-  "Send files with a flick, and add what you like.": "Kirim file dengan satu jentikan, dan tambahkan yang Anda suka.",
   "Push a photo or file off the phone’s screen and it lands on this computer. Drag one over the screen edge here and it goes back.": "Dorong foto atau file keluar dari layar ponsel dan file itu tiba di komputer ini. Seret melewati tepi layar di sini dan file itu kembali.",
   "Music, files and devices at the top of the screen": "Musik, file, dan perangkat di bagian atas layar",
   "Agents that use this computer and your phone": "Agen yang memakai komputer ini dan ponsel Anda",
@@ -4751,7 +4758,7 @@
   "Show the switches": "Show the switches",
   "Showing": "Showing",
   "Signing again: the certificate or Apple ID changed": "Signing again: the certificate or Apple ID changed",
-  "Skip": "Skip",
+  "Skip": "Lewati",
   "Skip intro": "Skip intro",
   "Skipped: a free Apple ID runs 3 apps at a time.": "Skipped: a free Apple ID runs 3 apps at a time.",
   "Skipped: no app ID left this week.": "Skipped: no app ID left this week.",

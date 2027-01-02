@@ -245,6 +245,7 @@
   });
 
   api.on('status', (s) => {
+    if (s.tds) { document.getElementById('by').hidden = false; return; }
     if (kind === 'app' && typeof s.appFrame === 'string') appFrame = s.appFrame;
     if (s.via) {
       const el = document.getElementById('via');
