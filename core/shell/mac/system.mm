@@ -791,7 +791,7 @@ struct System::Data {
 System::System(Shell &s) : d_(std::make_unique<Data>(s)) {
   Data *d = d_.get();
   const auto hear = [d](NSNotificationCenter *c, NSString *name, void (^fn)(NSNotification *)) { [d->watching addObject:@[ c, [c addObserverForName:name object:nil queue:NSOperationQueue.mainQueue usingBlock:fn] ]]; };
-  const auto power = [&](NSNotificationCenter *c, NSString *name, const char *what) {
+  const auto power = [&hear, d](NSNotificationCenter *c, NSString *name, const char *what) {
     hear(c, name, ^(NSNotification *) { d->event({{"e", "power"}, {"what", what}}); });
   };
   NSNotificationCenter *us = NSNotificationCenter.defaultCenter, *desk = NSWorkspace.sharedWorkspace.notificationCenter;
