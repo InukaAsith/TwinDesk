@@ -68,6 +68,7 @@ private:
   bool protect_ = false, own_ = false, through_ = false, skip_ = false, max_ = false, min_ = false, full_ = false, focused_ = false, placing_ = false;
   RECT drag_{}; // where it was when its frame was taken
   int tries_ = 0;
+  HRESULT why_ = S_OK;
   std::string url_; // what the engine loads
   UINT64 nav_ = 0; // the load that counts
   Rect at_;

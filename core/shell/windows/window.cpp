@@ -112,15 +112,25 @@ public:
 ComPtr<ICoreWebView2Environment> gBrowser;
 bool gAsked = false;
 std::vector<std::function<void()>> gWaiting;
+HRESULT gWhy = S_OK;
+
+void noWebView(HRESULT why) {
+  static bool told = false;
+  if (told) return;
+  told = true;
+  if (GetEnvironmentVariableW(L"TWINDESK_SHELL_QUIET", nullptr, 0)) return;
+  std::thread([why] {
+    wchar_t t[256];
+    swprintf(t, sizeof t / sizeof *t, L"TwinDesk couldn't start Microsoft Edge WebView2, which shows its window (%08lx). Restarting the computer may help. Windows 11 has WebView2; for Windows 10 it's free from Microsoft.", static_cast<unsigned long>(why));
+    MessageBoxW(nullptr, t, L"TwinDesk", MB_ICONERROR);
+  }).detach();
+}
 
 void started(ICoreWebView2Environment *e, HRESULT r) {
-  gBrowser = e, gAsked = false;
+  gBrowser = e, gAsked = false, gWhy = r;
   if (!e) {
     fprintf(stderr, "[shell] WebView2 didn't start (%08lx)\n", static_cast<unsigned long>(r));
-    static bool told = false;
-    if (!told && !GetEnvironmentVariableW(L"TWINDESK_SHELL_QUIET", nullptr, 0))
-      std::thread([] { MessageBoxW(nullptr, L"TwinDesk needs Microsoft Edge WebView2 to show its window. Windows 11 has it; for Windows 10 it's free from Microsoft.", L"TwinDesk", MB_ICONERROR); }).detach();
-    told = true;
+    noWebView(r);
   }
   const auto l = std::move(gWaiting);
   gWaiting.clear();
@@ -625,7 +635,11 @@ void Window::set(const std::string &k, const Json &v) {
 
 void Window::on(const std::string &op, const Json &m, Json &out) {
   if (!ready_ && (op == "win.load" || op == "win.eval")) { // what to say if there's never a page
-    auto no = [this, load_ = op == "win.load", url = m["url"].s(), id = m["i"]] { load_ ? (load("start", url), load("fail", url, "no WebView2")) : shell_.engine->failed(id, "no WebView2"); };
+    auto no = [this, load_ = op == "win.load", url = m["url"].s(), id = m["i"]] {
+      char why[32] = "no WebView2";
+      if (why_) snprintf(why, sizeof why, "no WebView2 (%08lx)", static_cast<unsigned long>(why_));
+      load_ ? (load("start", url), load("fail", url, why)) : shell_.engine->failed(id, why);
+    };
     if (none_) return no();
     refuse_.push_back(std::move(no));
   }
@@ -674,7 +688,7 @@ void Window::make() {
   browser(shell_, [this, alive = std::weak_ptr<bool>(alive_)] {
     const auto a = alive.lock();
     if (!a || !*a) return;
-    if (!gBrowser) return none_ = true, ready();
+    if (!gBrowser) return why_ = gWhy, none_ = true, ready();
     const auto then = call<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler, HRESULT, ICoreWebView2Controller *>([this, alive](HRESULT r, ICoreWebView2Controller *c) {
       const auto a = alive.lock();
       if (!a || !*a) return void(c ? c->Close() : S_OK);
@@ -700,7 +714,11 @@ void Window::make() {
 void Window::again(HRESULT why) {
   if (!win_) return; // its parent took it along
   fprintf(stderr, "[shell] a page didn't start (%08lx)\n", static_cast<unsigned long>(why));
-  if (++tries_ > 6) return none_ = true, ready();
+  if (++tries_ > 6) {
+    why_ = why;
+    if (made_["titleBarStyle"].is("hidden")) noWebView(why); // only the main window
+    return none_ = true, ready();
+  }
   SetTimer(win_, kAgain, UINT(40 * tries_), nullptr);
 }
 
