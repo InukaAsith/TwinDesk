@@ -20,6 +20,9 @@ What's left, in this order:
    describes something (a display's `native` size, the phone's `mirror: 'native'`). `tools/old-app.js` puts the old `native/shell/node` into `core/shell/node`.
 4. It becomes `main`, once the owner says so.
 
+**In `plain-names` on 2 January**: the plugins (`native-plugins`, `native-plugins-rest`), the Connection page, the receiving window and the terminal on phones (`claude/optimistic-mendel-wtpgiw`), the memory work.
+On Windows the helper's guard of the pointer runs now; that showed a helper without a console failing on every line it wrote to its error output (`LeaveConsole` in `Program.cs`), which ended a crossing halfway.
+
 **38 of the old scripts stay** (the list starts from `COMMAND` in `tools/leave-unused.js`): the plugin TwinDesk CLI changes the settings of a TwinDesk that isn't running with them.
 
 **Step 3 is prepared on `old-js-away`** (not merged): the 1,073 files of `docs/unused-code.txt` are gone; `tools/old-app.js` puts them back in the jobs that compare. The app's own tests
