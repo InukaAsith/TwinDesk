@@ -749,6 +749,7 @@ function onEvent(m) {
     case 'page': if (win) fromPage(win, JSON.parse(m.m)); return;
     case 'state': if (win) win._state(m); return;
     case 'close': if (win) win.close(); return;
+    case 'draw': app.emit('drawn', m); return; // (a test's)
     case 'load': {
       if (!win) return;
       const wc = win.webContents;

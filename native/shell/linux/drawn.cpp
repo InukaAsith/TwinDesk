@@ -6,6 +6,19 @@ namespace {
 
 template <class F> void connect(gpointer o, const char *signal, F fn, gpointer d) { g_signal_connect(o, signal, G_CALLBACK(+fn), d); }
 
+Ref<PangoLayout> line(PangoLayout *of, const std::string &s, const DrawPaint::Font &t) { // one line of it
+  Ref<PangoLayout> l(of);
+  PangoFontDescription *f = pango_font_description_from_string("sans-serif");
+  pango_font_description_set_absolute_size(f, t.size * PANGO_SCALE), pango_font_description_set_weight(f, PangoWeight(t.weight));
+  pango_layout_set_font_description(of, f), pango_font_description_free(f);
+  if (t.even) {
+    PangoAttrList *a = pango_attr_list_new();
+    pango_attr_list_insert(a, pango_attr_font_features_new("tnum=1")), pango_layout_set_attributes(of, a), pango_attr_list_unref(a);
+  }
+  pango_layout_set_text(of, s.c_str(), int(s.size())), pango_layout_set_single_paragraph_mode(of, TRUE);
+  return l;
+}
+
 } // namespace
 
 class DrawnWindow::Paint final : public DrawPaint {
@@ -26,12 +39,8 @@ public:
     const double d[] = {w.on, w.off};
     cairo_set_dash(c_, d, w.on + w.off > 0 ? 2 : 0, 0), cairo_stroke(c_);
   }
-  void text(const ShelfBox &b, const std::string &s, double size, int weight, ShelfColour c, Align a) override {
-    const Ref<PangoLayout> l(pango_cairo_create_layout(c_));
-    PangoFontDescription *f = pango_font_description_from_string("sans-serif");
-    pango_font_description_set_absolute_size(f, size * PANGO_SCALE), pango_font_description_set_weight(f, PangoWeight(weight));
-    pango_layout_set_font_description(l.get(), f), pango_font_description_free(f);
-    pango_layout_set_text(l.get(), s.c_str(), int(s.size())), pango_layout_set_single_paragraph_mode(l.get(), TRUE);
+  void text(const ShelfBox &b, const std::string &s, const Font &f, ShelfColour c, Align a) override {
+    const Ref<PangoLayout> l = line(pango_cairo_create_layout(c_), s, f);
     pango_layout_set_width(l.get(), int(b.w * PANGO_SCALE)), pango_layout_set_ellipsize(l.get(), PANGO_ELLIPSIZE_END);
     pango_layout_set_alignment(l.get(), a == Middle ? PANGO_ALIGN_CENTER : a == Right ? PANGO_ALIGN_RIGHT : PANGO_ALIGN_LEFT);
     int h = 0;
@@ -49,6 +58,30 @@ public:
     cairo_paint_with_alpha(c_, seen), cairo_restore(c_);
   }
   void forget(const std::string &name) override { images_.erase(name); }
+  double dense() const override {
+    double x = 1, y = 0, sx = 1, sy = 1;
+    return cairo_user_to_device_distance(c_, &x, &y), cairo_surface_get_device_scale(cairo_get_target(c_), &sx, &sy), std::hypot(x, y) * sx;
+  }
+  lens::Pixels pixels(const std::string &bytes) override {
+    lens::Pixels o;
+    const Ref<GdkPixbuf> i = picture(bytes);
+    if (!i) return o;
+    const int n = gdk_pixbuf_get_n_channels(i.get()), row = gdk_pixbuf_get_rowstride(i.get());
+    const guchar *from = gdk_pixbuf_read_pixels(i.get());
+    o.w = gdk_pixbuf_get_width(i.get()), o.h = gdk_pixbuf_get_height(i.get()), o.px.resize(size_t(o.w) * size_t(o.h) * 4);
+    for (int y = 0; y < o.h; y++) for (int x = 0; x < o.w; x++) {
+      const guchar *a = from + y * row + x * n;
+      uint8_t *b = &o.px[(size_t(y) * size_t(o.w) + size_t(x)) * 4];
+      b[0] = a[2], b[1] = a[1], b[2] = a[0], b[3] = 255;
+    }
+    return o;
+  }
+  void pixels(const lens::Pixels &p, const ShelfBox &b) override { // (cairo reads it as it is: blue first)
+    cairo_surface_t *s = cairo_image_surface_create_for_data(const_cast<uint8_t *>(p.px.data()), CAIRO_FORMAT_RGB24, p.w, p.h, p.w * 4);
+    cairo_save(c_), cairo_translate(c_, b.x, b.y), cairo_scale(c_, b.w / p.w, b.h / p.h), cairo_set_source_surface(c_, s, 0, 0);
+    cairo_pattern_set_filter(cairo_get_source(c_), CAIRO_FILTER_BILINEAR), cairo_pattern_set_extend(cairo_get_source(c_), CAIRO_EXTEND_PAD);
+    cairo_rectangle(c_, 0, 0, p.w, p.h), cairo_fill(c_), cairo_restore(c_), cairo_surface_destroy(s);
+  }
 
 private:
   void path(const ShelfPath &p) {
@@ -73,6 +106,10 @@ private:
 DrawnWindow::DrawnWindow(Shell &s, const Json &o) : Frame(s, o), area_(gtk_drawing_area_new()) {
   drawing_.redraw = [this] { gtk_widget_queue_draw(area_); };
   drawing_.say = [this](Json m) { m.set("e", "draw"), m.set("id", id_), all_.event(std::move(m)); };
+  drawing_.wide = [this](const std::string &s, const DrawPaint::Font &f) {
+    int w = 0;
+    return pango_layout_get_size(line(gtk_widget_create_pango_layout(area_, nullptr), s, f).get(), &w, nullptr), double(w) / PANGO_SCALE;
+  };
   gtk_widget_add_events(area_, GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK | GDK_POINTER_MOTION_MASK | GDK_ENTER_NOTIFY_MASK | GDK_LEAVE_NOTIFY_MASK | GDK_SCROLL_MASK | GDK_SMOOTH_SCROLL_MASK);
   gtk_container_add(GTK_CONTAINER(win_), area_), gtk_widget_show(area_);
 
@@ -156,6 +193,7 @@ void DrawnWindow::left(bool now) { // GTK says a drag has left just before it's 
 void DrawnWindow::on(const std::string &op, const Json &m, Json &out) {
   if (op == "win.draw") drawing_.set(m["list"]);
   else if (op == "win.image") drawing_.image(m["name"].s(), m["data"]);
+  else if (op == "win.measure") drawing_.measure(m["n"], m["list"]);
   else Frame::on(op, m, out);
   if (op == "win.show") drawing_.seen(shown_), arm(), shown_ ? drawing_.redraw() : void();
 }

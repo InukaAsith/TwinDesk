@@ -31,7 +31,7 @@ if (process.env.TDREAL_SOCKET && require.main === module) {
   const s = await up, mine = new Set(), asked = new Set(), on = win._on.bind(win), wanted = new Map();
   const put = (m) => { const x = Buffer.from(JSON.stringify(m)), h = Buffer.alloc(4); h.writeUInt32LE(x.length); s.write(Buffer.concat([h, x])); };
   win._on = (m) => {
-    if (['cursor', 'thumb', 'image'].includes(m.op) && m.i) { asked.add(m.i); return put(m); }
+    if (['cursor', 'thumb', 'image', 'shots'].includes(m.op) && m.i) { asked.add(m.i); return put(m); }
     // File Shelf's windows are the shell's own, with their menus.
     if (String(m.op).startsWith('shelf.')) { (win.shelves ||= []).push(m); if (m.op === 'shelf.new') mine.add(m.id); return put(m); }
     if (m.op === 'menu' && mine.has(m.win)) { asked.add(m.i); (win.shelves ||= []).push(m); return put(m); }
