@@ -12,7 +12,7 @@ W=$!
 wait $P
 R=$?
 pkill -P $W 2>/dev/null; kill $W 2>/dev/null
-grep -vE '^$|\[Client\]|IMKClient|TSM' "$H/log" | head -${LINES_:-200}
+awk '/^SEEN / || !/^$|\[Client\]|IMKClient|TSM/' "$H/log" | head -${LINES_:-200}
 # It crashed: where, from the system's report.
 if [ $R -gt 128 ]; then
   sleep 8

@@ -135,5 +135,25 @@
     return { el, render };
   }
 
-  window.TermMesh = { create };
+  // The phones and tablets that may open a terminal here (the native app's, native/engine/phoneterm.h): a switch for each.
+  // Nothing while the computer can't (s.terminal.shells is left out then).
+  function phones() {
+    const list = UI.el('div', {});
+    const el = UI.card(t('Phones and tablets'), [list]);
+    let was = '';
+    return { el, render(s) {
+      const all = s.terminal && s.terminal.shells;
+      el.hidden = !Array.isArray(all);
+      const key = JSON.stringify(all || null);
+      if (el.hidden || key === was) return;
+      was = key;
+      list.replaceChildren(...all.map((p) => {
+        const sw = UI.switch((on) => UI.api.termMesh({ phone: p.id, on }), { label: p.name });
+        sw.set(p.on);
+        return UI.row(p.name, p.open ? t('Open there now') : p.on ? t('May open a terminal on this computer') : t('Off'), [sw], { literal: true });
+      }), UI.el('div', { class: 'sl-empty', text: t('In TwinDesk on the phone, open Terminal. This computer asks once whether it may.') }));
+    } };
+  }
+
+  window.TermMesh = { create, phones };
 })();

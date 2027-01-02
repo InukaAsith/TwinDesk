@@ -8,6 +8,7 @@
     <string name="input_service_desc">Mengizinkan komputer yang Anda pasangkan di TwinDesk mengetuk, menggulir, dan mengetik di ponsel ini dengan mouse dan keyboard-nya saat debugging nirkabel tidak tersedia (misalnya melalui Bluetooth). TwinDesk hanya menjalankan apa yang dikirim komputer tersebut saat Anda berbagi kursornya; aplikasi ini tidak membaca layar Anda. Satu-satunya pengecualian, hanya jika Anda mengaktifkannya: untuk membuka kunci ponsel ini dari komputer, TwinDesk mencari tombol PIN di layar kunci atau kunci aplikasi dan memasukkan kunci Anda di sana.</string>
     <string name="label_screen">Layar Mac</string>
     <string name="label_remote">Remote</string>
+    <string name="label_terminal">Terminal</string>
     <string name="label_deck">Deck</string>
     <string name="label_send">Kirim ke komputer</string>
     <string name="label_copy">Salin ke komputer</string>

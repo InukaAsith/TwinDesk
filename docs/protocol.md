@@ -480,6 +480,29 @@ Not over Bluetooth, the USB cable or one port, which carry no UDP. An older devi
 
 `near.want`, `near.key`, `near.state`, `near.lock` and `contacts.dump`: [phone-state.md](phone-state.md).
 
+## A phone's terminal
+
+The computer's own shell on a phone's Terminal page (`core/engine/phoneterm.h`, `Term.kt`, `Term.swift`, `term.html`),
+over the session: no SSH server, key or password. The person at the computer allows each phone once.
+
+Computer to phone:
+
+- `term.can {on, allowed, name, ssh: {user, port}?}` after the welcome and when it changes. `on`: the Terminal module;
+  `ssh`: an SSH server runs there, for another terminal app. A computer that never sends it has no terminal for phones,
+  and the page isn't shown.
+- `term.wait {id}`: the person there is being asked.
+- `term.opened {id, back}`: it runs. `back`: one this phone had before; what was drawn last (128 KB) follows.
+- `term.out {id, d}`: what it draws, base64, at most 24 KB each.
+- `term.end {id, why, text?}`: `not_allowed`, `many` (6 at most), `failed` (`text` says why), `off`, `done` or empty.
+
+Phone to computer:
+
+- `term.open {id, cols, rows}`: a new one, or, with an `id` it had, that one again.
+- `term.in {id, d}`: typed, base64. `term.size {id, cols, rows}`. `term.close {id}`.
+- `term.ack {id, n}`: so many bytes of `term.out` were taken. With 256 KB on the way the program waits.
+
+A phone that goes away keeps its shells for 10 minutes.
+
 ## Compatibility
 
 | This app ↔ other side | Input | Files |
