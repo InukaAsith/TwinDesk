@@ -56,7 +56,8 @@ class NearMeter(private var enter: Int, private var leave: Int) {
         const val SOON_MS = 15_000L // never more often: Android refuses an app's sixth scan in 30 s, Ble.kt's among them
         const val NEAR_MS = 60_000L // near, nothing changing
         const val AWAY_MS = 120_000L // away for a while (the screen coming on looks at once)
-        const val STILL_MS = 300_000L // the phone hasn't moved (#1027)
+        const val STILL_MS = 60_000L // the phone hasn't moved (#1027): as long as is picked under Advanced, this at first
+        val STILL_MINUTES = listOf(1, 2, 4, 5, 10) // what can be picked
         const val STILL_WEAK_MS = 120_000L // … but the signal is near the edge
         const val STALE_MS = 100_000L
         const val LATE_MS = STALE_MS - NEAR_MS
@@ -78,6 +79,7 @@ class NearMeter(private var enter: Int, private var leave: Int) {
     private var same = 0 // looks in a row that changed nothing
     private var bad = 0 // while near: looks in a row that say away
     private var moves = 0 // looks still owed to the last motion
+    var every = STILL_MS // how often it looks while still
     var still = false // the motion sensor is armed, and hasn't fired since the last look
     var near = false; private set
     var why = "searching"; private set
@@ -133,7 +135,7 @@ class NearMeter(private var enter: Int, private var leave: Int) {
     // How long after a look the next one is due.
     fun next(): Long = when {
         lastAt < 0 || bad > 0 -> SOON_MS
-        still && settled -> if (near && weak) STILL_WEAK_MS else STILL_MS
+        still && settled -> if (near && weak) minOf(every, STILL_WEAK_MS) else if (near) every else maxOf(every, AWAY_MS)
         near -> if (same < 1) SOON_MS else if (same < 3 || weak) 2 * SOON_MS else NEAR_MS
         else -> if (same < 4) SOON_MS else if (same < 8) NEAR_MS else AWAY_MS
     }
