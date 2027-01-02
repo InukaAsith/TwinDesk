@@ -160,6 +160,8 @@ namespace MacShare
         [DllImport("kernel32.dll")] public static extern IntPtr GetCurrentProcess();
         [DllImport("kernel32.dll")] public static extern uint GetConsoleProcessList(uint[] ids, uint count);
         [DllImport("kernel32.dll")] public static extern bool FreeConsole();
+        [DllImport("kernel32.dll")] public static extern IntPtr GetStdHandle(int which);
+        [DllImport("kernel32.dll")] public static extern uint GetFileType(IntPtr file);
         [DllImport("kernel32.dll")] public static extern bool SetPriorityClass(IntPtr process, uint priorityClass);
         [DllImport("kernel32.dll")] public static extern bool SetProcessInformation(IntPtr process, int infoClass, ref PROCESS_POWER_THROTTLING_STATE info, int size);
         public static void NoThrottling()
