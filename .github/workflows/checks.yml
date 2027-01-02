@@ -12,6 +12,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
+      # The tests' own ports: Linux gives them to no other program's connection meanwhile
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=47000-49999
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
@@ -239,6 +241,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # The tests' own ports: Linux gives them to no other program's connection meanwhile
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=47000-49999
       - uses: actions/checkout@v4
       - run: node tools/old-app.js # what the tests compare with
       - run: |
@@ -639,6 +643,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      # The tests' own ports: Linux gives them to no other program's connection meanwhile
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=47000-49999
       - uses: actions/checkout@v4
       - run: node tools/old-app.js # what the tests compare with
       - run: |
@@ -660,6 +666,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
+      # The tests' own ports: Linux gives them to no other program's connection meanwhile
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=47000-49999
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
