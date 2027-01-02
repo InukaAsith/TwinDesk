@@ -345,16 +345,16 @@
     + '<linearGradient id="tw-p2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#c3dcff"/></linearGradient></defs>'
     + '<g stroke-width="3" stroke-linejoin="round"><path d="M3.500 4.500v15L15 12z" fill="url(#tw-p1)" stroke="url(#tw-p1)"/><path d="M9.500 5.500v13L20.500 12z" fill="url(#tw-p2)" stroke="url(#tw-p2)" opacity=".94"/></g></svg>';
 
-  // Native. The 100: the pointer's way over an edge. 3.4 waited KVM_EDGE_DWELL_MS, 150 ms; 4 takes 1 to 2 (docs/protocol.md, tdv3)
-  // where the edge has no resistance, which is a new install's. Someone who keeps the old 120 px has about 30.
-  // The 100 MB: TwinDesk-Setup 3.6.5 has 127.5, 4.0.0's first one 28.0 (Linux' package: 97.8 and 20.2).
+  // Native, with what was measured against 3.4.2:
+  //   latency   the pointer's way over an edge: KVM_EDGE_DWELL_MS, 150 ms, and now 1.73 (native/engine/test/kvmlatency.sh, half of them), where
+  //             the edge has no resistance, a new install's. Someone who keeps the old 120 px has about 30.
+  //   memory    hidden in the tray on Linux, every program's resident memory (RSS) added up: 654 MB, and now 75
+  //   download  TwinDesk-Setup: 123.8 MB, and now 28.0
   function native(step, next) {
-    const sum = (n, ...words) => el('div', {}, [el('b', { text: n, 'data-literal': '' }), ...words]);
-    page(step, [el('h1', { class: 'meet', text: t('Meet TwinDesk 4') }), say('Fully native, in C++. No Electron, no Node.js.', null, 'on'),
-      el('div', { class: 'sums' }, [
-        sum('100×', say('Up to 100 times faster than TwinDesk 3.4'),
-          say('With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.', { now: '1\u2060–\u20602', was: 150 }, 'fine')),
-        sum('100 MB', say('smaller to download. On Windows it’s {now} MB, it was {was}.', { now: 28, was: 128 }))]),
+    const sum = (n, label) => el('div', {}, [el('b', { text: n, 'data-literal': '' }), say(label)]);
+    page(step, [el('h1', { class: 'meet', text: t('Meet TwinDesk 4') }), say('Fully native C++. New engine, new protocols. No Electron, no Node.js.', null, 'on'),
+      el('div', { class: 'sums' }, [sum('85×', 'lower latency'), sum('8.7×', 'less memory'), sum('4.4×', 'smaller download')]),
+      say('Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).', null, 'fine'),
       go4(next())], el('div', { class: 'logo4', html: LOGO4 }));
   }
 
@@ -366,7 +366,7 @@
       return el('div', {}, [i, el('b', { text: name, 'data-literal': '' }), el('span', { text: t(line) })]);
     };
     page(step, [el('h1', { class: 'td-name', html: UI.tdMark(44) + '<span data-literal>TdStream</span>' }), say('The fastest screen sharing and remote desktop.', null, 'on'),
-      say('Pictures never wait in line. You always see the newest one.'), go4(next())], el('div', { class: 'play', html: PLAY }),
+      say('Encrypted UDP transport with forward error correction and no frame queue.'), go4(next())], el('div', { class: 'play', html: PLAY }),
     el('div', { class: 'parts' }, [part('cursor', 'TdV3', 'The fastest KVM'), part('doc', 'tdfast2', 'Faster file transfers')]));
   }
 

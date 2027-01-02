@@ -3,13 +3,14 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["he"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Fully native C++. New engine, new protocols. No Electron, no Node.js.": "C++ נייטיב לגמרי. מנוע חדש, פרוטוקולים חדשים. בלי Electron ובלי Node.js.",
+  "lower latency": "פחות השהיה",
+  "less memory": "פחות זיכרון",
+  "smaller download": "הורדה קטנה יותר",
+  "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).": "בהשוואה ל‑TwinDesk 3.4. השהיה: מעבר הסמן למסך הבא, ללא התנגדות בקצה. זיכרון: במגש, Linux (RSS).",
+  "Encrypted UDP transport with forward error correction and no frame queue.": "תעבורת UDP מוצפנת עם תיקון שגיאות וללא תור פריימים.",
   "Meet TwinDesk 4": "הכירו את TwinDesk 4",
-  "Fully native, in C++. No Electron, no Node.js.": "נייטיב לגמרי, ב‑C++. בלי Electron ובלי Node.js.",
-  "smaller to download. On Windows it’s {now} MB, it was {was}.": "פחות להורדה. ב‑Windows זה {now} MB, קודם היה {was}.",
-  "With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.": "ללא התנגדות בקצה, הסמן מגיע למסך הבא תוך {now} אלפיות שנייה. ב‑3.4 זה לקח {was}.",
-  "Pictures never wait in line. You always see the newest one.": "התמונות אף פעם לא ממתינות בתור. תמיד רואים את החדשה ביותר.",
   "Powered by": "מופעל על ידי",
-  "Up to 100 times faster than TwinDesk 3.4": "מהיר עד פי 100 מ‑TwinDesk 3.4",
   "The fastest screen sharing and remote desktop.": "שיתוף המסך ושולחן העבודה המרוחק המהירים ביותר.",
   "The fastest KVM": "ה‑KVM המהיר ביותר",
   "Flick from this computer": "Flick מהמחשב הזה",

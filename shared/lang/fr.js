@@ -3,13 +3,14 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["fr"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Fully native C++. New engine, new protocols. No Electron, no Node.js.": "C++ entièrement natif. Nouveau moteur, nouveaux protocoles. Sans Electron ni Node.js.",
+  "lower latency": "moins de latence",
+  "less memory": "moins de mémoire",
+  "smaller download": "moins à télécharger",
+  "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).": "Par rapport à TwinDesk 3.4. Latence : pointeur vers l’écran suivant, sans résistance au bord. Mémoire : dans la zone de notification, Linux (RSS).",
+  "Encrypted UDP transport with forward error correction and no frame queue.": "Transport UDP chiffré avec correction d’erreurs et sans file d’images.",
   "Meet TwinDesk 4": "Découvrez TwinDesk 4",
-  "Fully native, in C++. No Electron, no Node.js.": "Entièrement natif, en C++. Sans Electron ni Node.js.",
-  "smaller to download. On Windows it’s {now} MB, it was {was}.": "de moins à télécharger. Sous Windows, {now} Mo au lieu de {was}.",
-  "With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.": "Sans résistance au bord, le pointeur atteint l’écran suivant en {now} ms. Il fallait {was} ms avec la 3.4.",
-  "Pictures never wait in line. You always see the newest one.": "Les images ne font jamais la queue. Vous voyez toujours la plus récente.",
   "Powered by": "Propulsé par",
-  "Up to 100 times faster than TwinDesk 3.4": "Jusqu’à 100 fois plus rapide que TwinDesk 3.4",
   "The fastest screen sharing and remote desktop.": "Le partage d’écran et le bureau à distance les plus rapides.",
   "The fastest KVM": "Le KVM le plus rapide",
   "Flick from this computer": "Flick depuis cet ordinateur",
