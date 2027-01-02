@@ -1,6 +1,8 @@
-## TwinDesk 4: fully native
+## TwinDesk 4: Fully native on C++
 
-**[⬇️ Download TwinDesk from twindesk.org](https://twindesk.org/download/)**, or pick a file below.
+# [ Meet Twindesk 4 🚀](https://www.twindesk.org/changelog/)
+
+---
 
 <p align="center"><img src="https://raw.githubusercontent.com/InukaAsith/TwinDesk/main/.github/assets/v40-native.jpg" alt="Meet TwinDesk 4" width="100%"></p>
 
@@ -9,12 +11,10 @@
 | | TwinDesk 4 | |
 |---|---|---|
 | 🖥 **Screen sharing and remote desktop** | **16 ms** screen to screen | Moonlight with Sunshine: 34 ms at best. **2.1× lower latency** |
-| 🖱 **KVM: one mouse and keyboard** | **1.5 ms** to the next screen | Barrier: 11 ms. **7× lower latency**, and 85× lower than TwinDesk 3.4 |
-| 📁 **Sending files** | **764 MB/s** | scp: 516 MB/s, rsync: 517 MB/s. **1.5× faster**, and 10,000 small files 2.5× faster than TwinDesk 3 |
+| 🖱 **KVM: one mouse and keyboard** | **1.7 ms** to the next screen | TwinDesk 3.4: 150 ms. **85× lower latency** |
+| 📁 **Sending files** | **764 MB/s** | scp: 516 MB/s, rsync: 517 MB/s. **1.5× faster** |
 | 📱 **Phone mirroring** | on TdStream, up to 120 fps | with your keyboard and mouse mapped to phone games |
-| 🪶 **Memory in the tray** | **75 MB** | TwinDesk 3.4: 654 MB. **8.7× less** |
-
-<sub>[How these were measured](#how-these-were-measured)</sub>
+| 🪶 **Memory in the tray** | **20 MB** | TwinDesk 3.4: 654 MB. **32× less** |
 
 - **The best phone link:** calls, messages, notifications, photos, apps in windows, the camera as a webcam, clipboard and files, with Android and iPhone.
 - **The best KVM and connectivity tool for your computers:** Windows, Mac and Linux, across the screen's edge, with files, sound, shared folders and a terminal.
@@ -24,7 +24,7 @@
 
 TwinDesk is rewritten. The app on Windows, Mac and Linux is now native C++, with no Electron and no Node.js. Same pages, same settings, same pairings: install it over the TwinDesk you have and go on.
 
-- **A fifth of the download:** the Windows installer is 29 MB, where 3.6.5's is 133.
+- **A fifth of the download:** the Windows installer is 29 MB, where 3.6.5's is 154mb.
 
 ## TdStream: screens with less delay
 
@@ -73,14 +73,6 @@ Throw a photo off your phone and watch it land on your computer. **Flick** moves
 
 [How Flick works](https://github.com/InukaAsith/TwinDesk/blob/main/docs/flick.md)
 
-## How these were measured
-
-On a test bench; your devices add their own screen and network. [Every number, and how](https://github.com/InukaAsith/TwinDesk/blob/main/docs/benchmarks.md).
-
-- **Screens:** 1080p at 60 fps, from painted on one screen to seen on the other, TwinDesk and Moonlight with Sunshine on the same computer and the same stable test network, without a graphics card.
-- **The pointer:** crossing to the next screen with the edge's resistance off, TwinDesk 4 and Barrier 2.4 on the same computer, without a network. 85× is against TwinDesk 3.4's 150 ms, measured at 1.7.
-- **Files:** a 1 GB file from memory to memory on one four-core Linux computer, encrypted, the middle of five runs (scp of three, rsync of two). Between your devices the network sets the limit.
-- **Memory:** hidden in the tray on Linux, every program's resident memory added up, compared with TwinDesk 3.4.
 
 ## Before you update
 
@@ -128,65 +120,6 @@ No install. Without administrator rights it does everything that doesn't need th
 
 **Verify a download.** [SHA256SUMS.txt](https://github.com/InukaAsith/TwinDesk/releases/download/v4.0.0/SHA256SUMS.txt) has the SHA-256 of every file here. In the folder you downloaded to: `shasum -a 256 -c SHA256SUMS.txt --ignore-missing` (Mac, Linux) or `Get-FileHash .\TwinDesk-Setup-4.0.0.exe` (Windows PowerShell).
 
-## Introducing Notchie
-
-**[Notchie](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/notchie)** is a notch for all your devices, a dynamic island that does things. It's a plugin for Windows, Mac and Linux, and stands at the edge you pick. On a MacBook it uses the real notch. Get it in **General › Plugins & Modules › Open › Browse**; it needs 3.4.2 or newer.
-
-<a href="https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/notchie"><img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/notchie/overview.png" alt="Notchie's music page"></a>
-
-<table>
-<tr>
-<td width="50%" valign="top">
-<img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/notchie/windows.png" alt="A dock for windows and desktops"><br>
-<b>A dock for windows and desktops</b><br>
-Switch apps, drag a window to snap it, or move it to another desktop.
-</td>
-<td width="50%" valign="top">
-<img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/notchie/devices.png" alt="Your phone and computers"><br>
-<b>Your phone and computers</b><br>
-See the screen, change music and volume, ring it, read and answer notifications.
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/notchie/music.png" alt="Music and live lyrics"><br>
-<b>Music and live lyrics</b><br>
-For this computer and your phone. At rest, the cover and a small wave.
-</td>
-<td width="50%" valign="top">
-<img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/notchie/shelf.png" alt="A shelf for files"><br>
-<b>A shelf for files</b><br>
-Drop files on it, keep them at hand, or send them to a device.
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/notchie/today.png" alt="Your day"><br>
-<b>Your day</b><br>
-Tasks, a calendar link, a focus timer, and what comes next at a glance.
-</td>
-<td width="50%" valign="top">
-<img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/notchie/notes.png" alt="Notes, copies and Gemini"><br>
-<b>Notes, copies and Gemini</b><br>
-Notes, the last texts you copied, and Gemini with your own API key. What you ask goes to Google.
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/notchie/hide.png" alt="Out of the way in a click"><br>
-<b>Out of the way in a click</b><br>
-Right-click and it slips off the screen. Rest at the middle of the edge and it comes back.
-</td>
-<td width="50%" valign="top">
-<img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/notchie/notchie.png" alt="And Notchie"><br>
-<b>And Notchie</b><br>
-It dances to your music, kisses back and gets cross when poked. Dress it up, or turn it off.
-</td>
-</tr>
-</table>
-
-<details>
-<summary><b>Everything new in 4.0.0</b></summary>
 
 - **A title bar of TwinDesk's own** on Windows and Linux (#990 by [@anonysoul](https://github.com/anonysoul)). The logo and name head the sidebar, and glide up into the bar once you scroll. General › Appearance › Logo and name keeps them in the title bar instead.
 - **A new, flat logo.** No box around it on the Windows taskbar and in Start. On Macs with Liquid Glass its pointer is of real glass. 3.6.5's Liquid Glass, Flat, 3.6.4's, Classic and Classic Light are there to pick, and now **on Android and iPhone too** (General › Appearance › App icon).
@@ -480,4 +413,5 @@ For 4.0.0: @Furqan136, @HaseebUllahButt, @Gianlu1107, @anonysoul, @flslwl1412, @
 For 3.6.3: @r1shabhsharma05, @qianeric-backup, @vaibhav011286, @icariantk, @hasanmostafa0103, @amirwolf512k, @m2kyungmin, @nullifyr, @Alamgir-Office, @bercedev, @DavidGao520, @nxbeeeel, @wwlWang and @GallagherX15, for the code and translations in this release, and everyone who reported a problem or tested.
 
 </details>
+
 
