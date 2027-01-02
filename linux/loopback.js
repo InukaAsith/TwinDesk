@@ -26,7 +26,7 @@ const CAP = 'twindesk_cap';
 
 const pactl = (args) => new Promise((resolve, reject) => {
   execFile('pactl', args, { timeout: 8000 }, (err, out, stderr) => {
-    if (err) return reject(new Error(err.code === 'ENOENT' ? 'PulseAudio or PipeWire (pactl) is not installed' : String(stderr || err.message).trim()));
+    if (err) return reject(new Error(err.code === 'ENOENT' ? 'pactl isn’t installed: install pulseaudio-utils (PipeWire’s pipewire-pulse doesn’t have it)' : String(stderr || err.message).trim()));
     resolve(String(out).trim());
   });
 });

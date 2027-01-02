@@ -158,12 +158,13 @@ class Mic {
     if (on) {
       if (this.modules.length) return;
       const have = await pactl(['list', 'short', 'sinks']);
-      if (have === null) { this.status.error = 'pactl isn’t there: install pulseaudio-utils (PipeWire: pipewire-pulse) for the TwinDesk microphone'; return; }
+      if (have === null) { this.status.error = 'pactl isn’t there: install pulseaudio-utils for the TwinDesk microphone (PipeWire’s pipewire-pulse doesn’t have it)'; return; }
       if (have.split('\n').some((l) => l.split('\t')[1] === LINUX_SINK)) return; // left by an earlier run: use it
       const sink = await pactl(['load-module', 'module-null-sink', `sink_name=${LINUX_SINK}`, 'sink_properties=device.description=TwinDesk-Microphone-output']);
       const src = sink && await pactl(['load-module', 'module-remap-source', `master=${LINUX_SINK}.monitor`, 'source_name=twindesk_mic_source', 'source_properties=device.description=TwinDesk-Microphone']);
       this.modules = [sink, src].filter(Boolean);
       if (!src) this.status.error = 'Couldn’t make the TwinDesk microphone (pactl load-module)';
+      else if (/TwinDesk microphone/.test(this.status.error)) this.status.error = ''; // pactl is there now
     } else {
       for (const id of this.modules.reverse()) await pactl(['unload-module', id]);
       this.modules = [];
