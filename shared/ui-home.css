@@ -113,7 +113,8 @@ html .tw .btn.pri{background:#0a84ff;color:#fff}html .tw .btn.pri:hover:not(:dis
 .tw .say .go{justify-content:flex-start;margin-top:22px}.tw .see{min-width:0}.tw .see img{display:block;width:100%;border-radius:12px}.tw .see .feature-art{margin:0;max-width:none}.tw .fl{aspect-ratio:760/417}
 .tw .sums{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:22px}.tw .sums b{display:block;font-size:46px;line-height:1;font-weight:700;letter-spacing:-.04em;margin-bottom:8px;direction:ltr;white-space:nowrap}[dir="rtl"] .tw .sums b{text-align:right}
 .tw .say .sums p{font-size:13.5px;margin-bottom:5px}.tw .say .sums p.fine{font-size:11.5px}
-.tw .see .logo4{display:flex;align-items:center;justify-content:center;gap:10px;direction:ltr}.tw .see .logo4 img{width:min(48%,210px)}.tw .logo4 b{font-size:min(25vw,250px);line-height:.8;font-weight:700;letter-spacing:-.06em}
+.tw .two .meet{font-size:46px;line-height:1.05;letter-spacing:-.035em;margin-bottom:14px}@media (max-width: 900px){.tw .two .meet{font-size:38px}}
+.tw .logo4{position:relative;width:min(74%,300px);margin:0 auto;direction:ltr}.tw .see .logo4 img{border-radius:0}.tw .logo4 i{position:absolute;right:-13%;bottom:-13%;width:44%;line-height:0;filter:drop-shadow(0 6px 14px rgba(8,10,40,.55))}.tw .logo4 svg{width:100%}
 .tw .play{display:grid;place-items:center}.tw .play svg{width:min(62%,250px)}
 .tw .td-name{display:flex;align-items:center;gap:10px;direction:ltr}[dir="rtl"] .tw .td-name{justify-content:flex-end}.tw .two .td-name{font-size:42px;letter-spacing:-.03em}
 .tw .parts{grid-column:1/-1;display:flex;gap:14px 44px;flex-wrap:wrap;border-top:1px solid rgba(255,255,255,.1);padding-top:18px}.tw .parts>div{display:flex;align-items:center;gap:10px}.tw .parts i{width:30px;height:30px;border-radius:8px;flex:none}.tw .parts b{font-size:15px}.tw .parts span{color:#a9b2c8}
