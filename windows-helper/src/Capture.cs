@@ -162,6 +162,7 @@ namespace MacShare
             pad = new Touchpad(OnGesture);
             raw = new RawWindow(OnRawMove, (buf, header) =>
             {
+                pad.Driving = capturing;
                 pad.Active = capturing && capMouse && Gestures;
                 pad.OnRaw(buf, header);
             });

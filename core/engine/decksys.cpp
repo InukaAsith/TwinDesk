@@ -211,6 +211,27 @@ void DeckSystem::ask(const char *name, Json a, Reply done) {
     c.push_back("set"), c.push_back(percent(a["level"]));
     return run(c, done);
   }
+  // The light under the keys. Windows gives no way to it.
+  if (what == "keyLight") {
+    if (win_) return done("", Json{{"level", Json()}});
+    if (mac_) return request("deckKeyLight", none(), 8000, done);
+    return run({"brightnessctl", "-m", "-c", "leds", "-l"}, [done](const std::string &why, const Json &out) {
+      for (const std::string &x : why.empty() ? lines(out.s()) : Args()) {
+        Args p{""};
+        for (const char c : x) if (c == ',') p.emplace_back(); else p.back() += c;
+        if (p.size() >= 5 && p[0].find("kbd_backlight") != std::string::npos) return done("", Json{{"id", p[0]}, {"level", strtod(p[3].c_str(), nullptr) / 100}});
+      }
+      done("", Json{{"level", Json()}});
+    });
+  }
+  if (what == "setKeyLight") {
+    if (win_) return done(kNotHere, Json());
+    if (mac_) return request("deckKeyLightSet", Json{{"level", clamp01(a["level"].num())}}, 8000, done);
+    return ask("keyLight", none(), then(done, [this, done, level = a["level"]](const Json &k) {
+      if (k["id"].s().empty()) return done(kNotHere, Json());
+      run({"brightnessctl", "-c", "leds", "-d", k["id"].s(), "set", percent(level)}, done);
+    }));
+  }
   if (what == "wins") return wins(done);
   if (what == "frame") {
     const Json r{{"wid", a["wid"].num()}, {"x", round(a["x"].num())}, {"y", round(a["y"].num())}, {"w", round(a["w"].num())}, {"h", round(a["h"].num())}};

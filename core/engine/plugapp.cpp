@@ -1,17 +1,20 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 #include "plugapp.h"
+#include <algorithm>
 
 namespace td::plug {
 
 namespace {
 
-const char *const kDeck[] = {"audio", "volume", "setDefault", "mix", "mixSet", "bt", "btRadio", "btConnect", "bright", "setBright", "wins", "frame", "desks", "deskGo", "deskMove", "winOp", "sys", "state", "apps", "openApp"};
+const char *const kDeck[] = {"audio", "volume", "setDefault", "mix", "mixSet", "bt", "btRadio", "btConnect", "bright", "setBright", "keyLight", "setKeyLight", "wins", "frame", "desks", "deskGo", "deskMove", "winOp", "sys", "state", "apps", "openApp"};
 const Reply kNobody = [](bool, const Json &) {};
 
 // What the person allows first is looked at here too: the script's program could say anything.
 const char *needs(const std::string &what, const Json &a) {
   if (what == "shots" || what == "shotAll" || (what == "picture" && a["src"].has("shot"))) return "screen";
+  if (what == "padEdges") return "trackpad";
   if (what != "helperSend" && what != "helper") return nullptr;
+  if (a["cmd"].is("padEdges")) return "trackpad";
   for (const char *c : {"inject", "moveTo", "type"}) if (a["cmd"].is(c)) return "input";
   return nullptr;
 }
@@ -66,7 +69,25 @@ void PluginApp::ask(const std::string &id, const std::string &what, const Json &
     anim_ = sets ? id : "";
   }
   if (what == "scene") a["scene"].kind() == Json::Object ? void(scenes_[id].insert(a["drag"].yes())) : void(scenes_[id].erase(a["drag"].yes()));
+  if (what == "padEdges") {
+    pads_.erase(id);
+    if (!a["edges"].list().empty()) pads_[id] = a;
+    return edges(id, r);
+  }
   pass(id, what, a, r);
+}
+
+// The helper watches what all plugins together ask for; each script picks its own.
+void PluginApp::edges(const std::string &id, const Reply &r) {
+  std::set<std::string> all;
+  double size = 0;
+  for (const auto &p : pads_) {
+    for (const Json &e : p.second["edges"].list()) all.insert(e.s());
+    size = std::max(size, p.second["size"].num());
+  }
+  std::string l;
+  for (const std::string &e : all) l += (l.empty() ? "" : ",") + e;
+  pass(id, "helper", Json{{"cmd", "padEdges"}, {"args", Json{{"edges", l}, {"size", size}}}, {"ms", 5000}}, r);
 }
 
 void PluginApp::pressed(const std::string &accelerator) {
@@ -81,6 +102,7 @@ void PluginApp::ended(const std::string &id) {
   }
   if (const auto s = scenes_.extract(id)) for (const bool drag : s.mapped()) pass(id, "scene", Json{{"scene", Json()}, {"drag", drag}}, kNobody);
   if (!anim_.empty() && anim_ == id) anim_.clear(), pass(id, "crossAnim", Json{{"anim", Json()}}, kNobody);
+  if (pads_.erase(id)) edges(id, kNobody);
   h_.ended(id);
 }
 

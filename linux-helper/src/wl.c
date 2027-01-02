@@ -1029,6 +1029,8 @@ static void pad_two_end(In *in) {
 
 // One frame (SYN_REPORT) of a touchpad. *mdx, *mdy: the pointer's move (one finger only).
 static void pad_frame(In *in, double tMs, double *mdx, double *mdy) {
+  static int missed;
+  if (missed != padedge_taken()) { missed = padedge_taken(); for (int i = 0; i < nin; i++) ins[i].hasLast = 0; }
   int was = in->fingers, f = pad_fingers(in);
   in->fingers = f;
   if (f && !was) { in->tapAlive = 1; in->tapStart = tMs; in->tapMax = f; in->tapMove = 0; in->tapPressed = 0; }

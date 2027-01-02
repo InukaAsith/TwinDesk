@@ -3,6 +3,9 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["ar"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Use the edges of this computer’s trackpad as sliders": "استخدام حواف لوحة اللمس في هذا الكمبيوتر كأشرطة تمرير",
+  "No trackpad found": "لم يُعثر على لوحة لمس",
+  "TwinDesk can’t read the touchpad yet. Allow mouse and keyboard access in Settings.": "لا يستطيع TwinDesk قراءة لوحة اللمس بعد. اسمح بالوصول إلى الماوس ولوحة المفاتيح في الإعدادات.",
   "screen to screen": "من شاشة إلى شاشة",
   "lower latency than the leading alternative": "زمن استجابة أقل من البديل الرائد",
   "1080p at 60 fps, measured on a stable test network.": "1080p بمعدل 60 إطارًا في الثانية، مقيس على شبكة اختبار مستقرة.",

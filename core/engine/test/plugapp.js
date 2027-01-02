@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 
 const shared = path.join(__dirname, '..', '..', '..', 'shared'), out = path.join(__dirname, '..', 'plugnode', 'app.h');
-const FILES = ['plugin-services', 'plugin-control', 'plugin-computer', 'plugin-watch', 'plugin-screen', 'plugin-input', 'plugin-phonewindow', 'plugin-peer-files', 'plugin-phone', 'plugin-model', 'crossanim', 'deck-catalog',
+const FILES = ['plugin-services', 'plugin-control', 'plugin-computer', 'plugin-watch', 'plugin-screen', 'plugin-input', 'plugin-trackpad', 'plugin-phonewindow', 'plugin-peer-files', 'plugin-phone', 'plugin-model', 'crossanim', 'deck-catalog',
   'deck-model', 'deck-icons', 'search-index', 'modules', 'screen-mesh', 'navlayout', 'mpris', 'web/pcmedia'];
 const PIECE = 15000; // Microsoft's compiler takes 16 KB in one
 

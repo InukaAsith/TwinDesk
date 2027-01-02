@@ -227,6 +227,10 @@ void capture_forward(const char *k); // capture.c's forward, for crossing_watch
 void wl_forward(const char *k);      // wl.c's
 int capture_mouse(void);             // capturing the mouse (X11)
 int wl_mouse(void);
+
+// ---- padedge.c: a finger along the touchpad's edge, for plugins ----
+void padedge_set(const JObj *c, char *extra, size_t room);
+int padedge_taken(void); // goes up each time a touch was ours: those who read the pad too missed its end
 void capture_emergency(void);        // the backend's part of the emergency shortcut
 void wl_emergency(void);
 // stroke 0: the defaults (shake.c); the File Shelf's is firmer (capture.c).

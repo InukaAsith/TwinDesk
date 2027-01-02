@@ -3,6 +3,9 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["tr"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Use the edges of this computer’s trackpad as sliders": "Bu bilgisayarın izleme dörtgeninin kenarlarını kaydırıcı olarak kullanma",
+  "No trackpad found": "İzleme dörtgeni bulunamadı",
+  "TwinDesk can’t read the touchpad yet. Allow mouse and keyboard access in Settings.": "TwinDesk dokunmatik yüzeyi henüz okuyamıyor. Ayarlar’da fare ve klavye erişimine izin verin.",
   "screen to screen": "ekrandan ekrana",
   "lower latency than the leading alternative": "önde gelen alternatiften daha az gecikme",
   "1080p at 60 fps, measured on a stable test network.": "60 fps’de 1080p, kararlı bir test ağında ölçüldü.",

@@ -3,6 +3,9 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["fa"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Use the edges of this computer’s trackpad as sliders": "استفاده از لبه‌های ترک‌پد این کامپیوتر به‌عنوان لغزنده",
+  "No trackpad found": "ترک‌پدی پیدا نشد",
+  "TwinDesk can’t read the touchpad yet. Allow mouse and keyboard access in Settings.": "TwinDesk هنوز نمی‌تواند تاچ‌پد را بخواند. دسترسی به ماوس و صفحه‌کلید را در تنظیمات مجاز کنید.",
   "screen to screen": "از صفحه به صفحه",
   "lower latency than the leading alternative": "تأخیر کمتر از جایگزین پیشرو",
   "1080p at 60 fps, measured on a stable test network.": "1080p با 60 فریم در ثانیه، اندازه‌گیری‌شده در شبکهٔ آزمایشی پایدار.",

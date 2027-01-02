@@ -71,6 +71,12 @@ static void dispatch(const char *line) {
     json_free(c);
     return;
   }
+  if (!strcmp(cmd, "padEdges")) { // both backends (padedge.c)
+    padedge_set(c, extra, sizeof extra);
+    reply(c, NULL, extra);
+    json_free(c);
+    return;
+  }
   if (!strcmp(cmd, "keyLayout")) { // what each key types alone (keys.c); X11 only
     keys_layout(jnum(c, "id", 0), wl ? NULL : dpy_in);
     json_free(c);

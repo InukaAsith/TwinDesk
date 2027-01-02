@@ -285,6 +285,7 @@ const std::vector<Cap> &caps() {
       {"flick", "Change the animation shown when files are dragged or flicked to another device, with their names and small pictures", false},
       {"screen", "See this computer’s screen, once you allow it", true},
       {"input", "Use this computer’s mouse and keyboard, once you allow it", true},
+      {"trackpad", "Use the edges of this computer’s trackpad as sliders", false},
       {"net", "Access the local network or the internet", false},
       {"exec", "Run programs on this computer", false},
   };

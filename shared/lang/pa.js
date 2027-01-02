@@ -3,6 +3,9 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["pa"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Use the edges of this computer’s trackpad as sliders": "ਇਸ ਕੰਪਿਊਟਰ ਦੇ ਟਰੈਕਪੈਡ ਦੇ ਕਿਨਾਰਿਆਂ ਨੂੰ ਸਲਾਈਡਰ ਵਜੋਂ ਵਰਤਣਾ",
+  "No trackpad found": "ਕੋਈ ਟਰੈਕਪੈਡ ਨਹੀਂ ਮਿਲਿਆ",
+  "TwinDesk can’t read the touchpad yet. Allow mouse and keyboard access in Settings.": "TwinDesk ਅਜੇ ਟੱਚਪੈਡ ਨਹੀਂ ਪੜ੍ਹ ਸਕਦਾ। ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਮਾਊਸ ਅਤੇ ਕੀਬੋਰਡ ਦੀ ਪਹੁੰਚ ਦੀ ਇਜਾਜ਼ਤ ਦਿਓ।",
   "screen to screen": "ਸਕ੍ਰੀਨ ਤੋਂ ਸਕ੍ਰੀਨ",
   "lower latency than the leading alternative": "ਮੋਹਰੀ ਬਦਲ ਨਾਲੋਂ ਘੱਟ ਲੇਟੈਂਸੀ",
   "1080p at 60 fps, measured on a stable test network.": "60 fps ’ਤੇ 1080p, ਸਥਿਰ ਟੈਸਟ ਨੈੱਟਵਰਕ ’ਤੇ ਮਾਪਿਆ।",

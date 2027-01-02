@@ -3,6 +3,9 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["id"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Use the edges of this computer’s trackpad as sliders": "Menggunakan tepi trackpad komputer ini sebagai penggeser",
+  "No trackpad found": "Trackpad tidak ditemukan",
+  "TwinDesk can’t read the touchpad yet. Allow mouse and keyboard access in Settings.": "TwinDesk belum bisa membaca touchpad. Izinkan akses mouse dan keyboard di Pengaturan.",
   "screen to screen": "dari layar ke layar",
   "lower latency than the leading alternative": "latensi lebih rendah dari alternatif terdepan",
   "1080p at 60 fps, measured on a stable test network.": "1080p pada 60 fps, diukur di jaringan uji yang stabil.",

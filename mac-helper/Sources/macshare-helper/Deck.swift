@@ -427,6 +427,8 @@ enum Deck {
         case "deckBtConnect": try btConnect(id: msg["dev"] as? String ?? "", on: (msg["on"] as? Bool) ?? true); reply(id)
         case "deckBright": reply(id, bright())
         case "deckBrightSet": try setBright(id: msg["dev"] as? String ?? "", level: (msg["level"] as? NSNumber)?.doubleValue ?? 0.5); reply(id)
+        case "deckKeyLight": reply(id, KeyLight.level().map { ["level": $0] } ?? [:])
+        case "deckKeyLightSet": try KeyLight.set((msg["level"] as? NSNumber)?.doubleValue ?? 0.5); reply(id)
         case "deckWins": reply(id, wins())
         case "deckWinFrame":
           let n = { (k: String) in (msg[k] as? NSNumber)?.doubleValue ?? 0 }

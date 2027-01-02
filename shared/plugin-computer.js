@@ -2,7 +2,7 @@
 // ctx.computer (docs/plugins.md): this computer's sound, what plays, brightness, Bluetooth, windows and apps, as TwinDesk's
 // helper and the Deck's own code (shared/deck-sys.js) already tell and change them. Every call is one question or one
 // command: nothing is watched or kept running for it. Loaded with the first plugin that asks for the computer capability.
-//   api(S) → {can, sound, mixer, media, brightness, bluetooth, windows, apps, share, state}
+//   api(S) → {can, sound, mixer, media, brightness, keyboard, bluetooth, windows, apps, share, state}
 'use strict';
 
 const refuse = (why) => { throw new Error(why); };
@@ -113,6 +113,11 @@ function api(S) {
     list: async () => (((await sys().bright()) || {}).displays || []).map((d) => ({ id: String(d.id), name: str(d.name, 200), level: d.level, internal: !!d.internal })),
     set: async (v, id) => { await sys().setBright(id === undefined ? '' : String(id), level(v)); return true; },
   };
+  // The light under this computer's keys: a Mac's, and Linux laptops' that have one.
+  const keyboard = {
+    get: async () => { const k = (await sys().keyLight()) || {}; return Number.isFinite(k.level) ? { level: k.level } : null; },
+    set: async (v) => { await sys().setKeyLight(level(v)); return true; },
+  };
   const bluetooth = {
     get: async () => { const b = (await sys().bt()) || {}; return { on: !!b.radio, devices: (b.devices || []).map((d) => ({ id: String(d.id), name: str(d.name, 200), connected: !!d.connected, audio: !!d.audio })) }; },
     set: async (on) => { await sys().btRadio(on === true); return true; },
@@ -183,17 +188,17 @@ function api(S) {
     else refuse('This system has no Share');
     return true;
   };
-  // What this computer has of it: {sound, mixer, media, brightness, bluetooth, windows, apps, share}.
+  // What this computer has of it: {sound, mixer, media, brightness, keyboard, bluetooth, windows, apps, share}.
   const can = () => {
     const c = sys().caps();
-    return { sound: !!c.audio, mixer: !!c.mixer, media: true, brightness: !!c.bright, bluetooth: !!c.bt, windows: !!c.windows, apps: true, share: mac || win };
+    return { sound: !!c.audio, mixer: !!c.mixer, media: true, brightness: !!c.bright, keyboard: mac || (!win && !!c.bright), bluetooth: !!c.bt, windows: !!c.windows, apps: true, share: mac || win };
   };
   // {dark, cpu, memory, temp}: cpu and memory 0–1 (the processor since the last ask), temp in °C or null.
   const state = async () => {
     const st = (await sys().state()) || {}, p = sys().perf(st);
     return { dark: !!st.dark, cpu: p.cpu, memory: p.ram, temp: Number.isFinite(p.temp) ? p.temp : null };
   };
-  return { can, sound, mixer, media, brightness, bluetooth, windows, apps, share, state };
+  return { can, sound, mixer, media, brightness, keyboard, bluetooth, windows, apps, share, state };
 }
 
 module.exports = { api };
