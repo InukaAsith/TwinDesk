@@ -12,7 +12,7 @@
     <rect width="380" height="420" rx="18" fill="#1f232b" stroke="#343a46"/>
     <text x="190" y="40" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">Mac</text>
     <rect x="24" y="64" width="332" height="150" rx="12" fill="#0a84ff" opacity="0.14" stroke="#0a84ff" stroke-opacity="0.5"/>
-    <text x="44" y="94" font-size="16" font-weight="700" fill="#7cc0ff">Electron app</text>
+    <text x="44" y="94" font-size="16" font-weight="700" fill="#7cc0ff">TwinDesk’s engine</text>
     <text x="44" y="120" font-size="14" fill="#c9cfda">Settings window and menu bar</text>
     <text x="44" y="144" font-size="14" fill="#c9cfda">Pairing, discovery, secure link</text>
     <text x="44" y="168" font-size="14" fill="#c9cfda">Mouse and keyboard state machine</text>
@@ -30,7 +30,7 @@
     <rect width="380" height="420" rx="18" fill="#1f232b" stroke="#343a46"/>
     <text x="190" y="40" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">Windows · Linux</text>
     <rect x="24" y="64" width="332" height="150" rx="12" fill="#0a84ff" opacity="0.14" stroke="#0a84ff" stroke-opacity="0.5"/>
-    <text x="44" y="94" font-size="16" font-weight="700" fill="#7cc0ff">Electron app</text>
+    <text x="44" y="94" font-size="16" font-weight="700" fill="#7cc0ff">TwinDesk’s engine</text>
     <text x="44" y="120" font-size="14" fill="#c9cfda">Settings window and tray</text>
     <text x="44" y="144" font-size="14" fill="#c9cfda">Pairing, discovery, secure link</text>
     <text x="44" y="168" font-size="14" fill="#c9cfda">Mouse and keyboard state machine</text>

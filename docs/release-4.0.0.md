@@ -1,11 +1,49 @@
-## 3.6.6: a new look, and phones that find each other
+## TwinDesk 4: fully native
 
 **[⬇️ Download TwinDesk from twindesk.org](https://twindesk.org/download/)**, or pick a file below.
 
-- **A new, flat logo and a title bar of its own:** the logo and name head the sidebar and glide into the bar as you scroll. Pick any earlier logo in General › Appearance, now on Android and iPhone too.
+<p align="center"><img src="https://raw.githubusercontent.com/InukaAsith/TwinDesk/main/.github/assets/v40-native.jpg" alt="Meet TwinDesk 4" width="100%"></p>
+
+TwinDesk is rewritten. The app on Windows, Mac and Linux is now native C++, with no Electron and no Node.js. Same pages, same settings, same pairings: install it over the TwinDesk you have and go on.
+
+- **85× lower latency** for the pointer on its way to the next screen: 1.7 ms, where it waited 150.
+- **8.7× less memory** in the tray: 75 MB, where it took 654.
+- **A fifth of the download:** the Windows installer is 29 MB, where 3.6.5's is 133.
+
+<sub>Compared with TwinDesk 3.4. Latency: over an edge with its resistance off. Memory: hidden in the tray on Linux, every program's resident memory added up.</sub>
+
+## TdStream: screens with less delay
+
+<p align="center"><img src="https://raw.githubusercontent.com/InukaAsith/TwinDesk/main/.github/assets/v40-stream.jpg" alt="TdStream: 16 ms screen to screen" width="100%"></p>
+
+**TdStream** is TwinDesk's own way to send a screen: encrypted, with lost packets repaired on the way and no queue of old pictures. In our test it took **16 ms** from one screen to the other at 1080p and 60 fps, 2.1× quicker than the leading alternative. Sound has a lane of its own.
+
+It's used by itself when both sides run TwinDesk 4; with an older one, or in a browser, screens go as before. Android and iPhone show a computer's screen with it too. <sub>Measured on one computer with a simulated, stable network; yours will differ.</sub>
+
+## The mouse, files and everything else
+
+- **The mouse and keyboard** have an engine of their own, apart from everything that could hold them up.
+- **Files** have a new engine too, tdfast2.
+- **Engines in use** (General › Advanced) names what your session runs on.
+- **Android:** a computer's screen has a *Statistics* button, and looking for your computer takes less battery.
+
+<p align="center"><img src="https://raw.githubusercontent.com/InukaAsith/TwinDesk/main/.github/assets/v40-home.jpg" alt="Home with a phone connected" width="100%"></p>
+
+## A new look
+
+- **A new, flat logo and a title bar of TwinDesk's own.** Pick any earlier logo in General › Appearance, on Android and iPhone too.
 - **Phones find each other from the start:** phones, tablets and TVs are in Nearby beside the computers, with the switches on Home.
 - **iPhone:** General in sections, and Clipboard and Notifications that fit the screen.
-- **Gamepad has a page of its own,** and the first start shows Flick and the plugin store.
+- **Gamepad has a page of its own.**
+
+## Plugins
+
+<p align="center"><img src="https://raw.githubusercontent.com/InukaAsith/TwinDesk/main/.github/assets/v40-plugins.jpg" alt="The plugin store" width="100%"></p>
+
+Your plugins keep working. New for those who write them:
+
+- **Record on the phone:** a plugin's page on Android can take a short recording after a tap, with a sign on the screen while it does ([how](https://github.com/InukaAsith/TwinDesk/blob/main/docs/plugins.md)).
+- **The trackpad's edges** as sliders, and the light under the keys.
 
 ## Introducing Flick
 
@@ -21,20 +59,28 @@ Throw a photo off your phone and watch it land on your computer. **Flick** moves
 
 [How Flick works](https://github.com/InukaAsith/TwinDesk/blob/main/docs/flick.md)
 
-## ⬇️ Get TwinDesk 3.6.6
+## Before you update
 
-Pick your device. Every computer and phone you pair should run 3.6.6; an older one still connects, and a new feature turns on once both sides have it.
+- **Update every device you pair.** An older TwinDesk still connects; what's new comes on once both sides have it.
+- **Windows on ARM** runs TwinDesk 4 through Windows' own x64 support, so it needs Windows 11.
+- **Linux** needs GTK 3 and WebKitGTK 4.1: the packages bring them, for the AppImage install them yourself (`libwebkit2gtk-4.1-0` on Debian and Ubuntu).
+- **NixOS:** the flake gives TwinDesk 3.6.5 for now.
+- **Something not right?** [Tell us](https://github.com/InukaAsith/TwinDesk/issues). [TwinDesk 3.6.5](https://github.com/InukaAsith/TwinDesk/releases/tag/v3.6.5) is still there.
+
+## ⬇️ Get TwinDesk 4.0.0
+
+Pick your device. Every computer and phone you pair should run 4.0.0; an older one still connects, and a new feature turns on once both sides have it.
 
 #### Standard
 
 | Device | Download | Runs on |
 |---|---|---|
-| 🪟 **Windows** | [Installer x64](https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.6/TwinDesk-Setup-3.6.6.exe) · [Installer ARM](https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.6/TwinDesk-Setup-3.6.6-arm64.exe) | Windows 10 or 11 (ARM: Windows 11 on ARM) |
-| 🍎 **Mac** | [Apple silicon](https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.6/TwinDesk-3.6.6-arm64.dmg) · [Intel](https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.6/TwinDesk-3.6.6-x64_Intel.dmg) | macOS 13 Ventura or newer |
-| 🤖 **Android** | [Full](https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.6/TwinDesk-3.6.6-full.apk) · [Limited](https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.6/TwinDesk-3.6.6.apk) | Android 10 or newer (wireless debugging: 11). Full adds notification access, SMS and Accessibility |
-| 📺 **Android TV** | [TwinDesk TV](https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.6/TwinDesk-TV-3.6.6.apk) | Android TV 7.0 or newer |
-| 📱 **iPhone and iPad** | [TwinDesk.ipa](https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.6/TwinDesk.ipa) | iOS and iPadOS 16 or newer, sideloaded |
-| 🐧 **Linux** | [.deb x64](https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.6/TwinDesk-3.6.6-amd64.deb) · [.deb ARM](https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.6/TwinDesk-3.6.6-arm64.deb) · [AppImage x64](https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.6/TwinDesk-3.6.6-x86_64.AppImage) · [AppImage ARM](https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.6/TwinDesk-3.6.6-arm64.AppImage) | .deb: Debian, Ubuntu and their family. AppImage: most 64-bit distributions |
+| 🪟 **Windows** | [Installer x64](https://github.com/InukaAsith/TwinDesk/releases/download/v4.0.0/TwinDesk-Setup-4.0.0.exe) · [Installer ARM](https://github.com/InukaAsith/TwinDesk/releases/download/v4.0.0/TwinDesk-Setup-4.0.0-arm64.exe) | Windows 10 or 11 (ARM: Windows 11 on ARM) |
+| 🍎 **Mac** | [Apple silicon](https://github.com/InukaAsith/TwinDesk/releases/download/v4.0.0/TwinDesk-4.0.0-arm64.dmg) · [Intel](https://github.com/InukaAsith/TwinDesk/releases/download/v4.0.0/TwinDesk-4.0.0-x64_Intel.dmg) | macOS 13 Ventura or newer |
+| 🤖 **Android** | [Full](https://github.com/InukaAsith/TwinDesk/releases/download/v4.0.0/TwinDesk-4.0.0-full.apk) · [Limited](https://github.com/InukaAsith/TwinDesk/releases/download/v4.0.0/TwinDesk-4.0.0.apk) | Android 10 or newer (wireless debugging: 11). Full adds notification access, SMS and Accessibility |
+| 📺 **Android TV** | [TwinDesk TV](https://github.com/InukaAsith/TwinDesk/releases/download/v4.0.0/TwinDesk-TV-4.0.0.apk) | Android TV 7.0 or newer |
+| 📱 **iPhone and iPad** | [TwinDesk.ipa](https://github.com/InukaAsith/TwinDesk/releases/download/v4.0.0/TwinDesk.ipa) | iOS and iPadOS 16 or newer, sideloaded |
+| 🐧 **Linux** | [.deb x64](https://github.com/InukaAsith/TwinDesk/releases/download/v4.0.0/TwinDesk-4.0.0-amd64.deb) · [.deb ARM](https://github.com/InukaAsith/TwinDesk/releases/download/v4.0.0/TwinDesk-4.0.0-arm64.deb) · [AppImage x64](https://github.com/InukaAsith/TwinDesk/releases/download/v4.0.0/TwinDesk-4.0.0-x86_64.AppImage) · [AppImage ARM](https://github.com/InukaAsith/TwinDesk/releases/download/v4.0.0/TwinDesk-4.0.0-arm64.AppImage) · [Arch x64](https://github.com/InukaAsith/TwinDesk/releases/download/v4.0.0/twindesk-bin-4.0.0-1-x86_64.pkg.tar.zst) | .deb: Debian, Ubuntu and their family. AppImage: most 64-bit distributions |
 | 🌐 **Any browser** | Turn on **TwinDesk Web** on a computer, then open `twindesk.local` | Any recent browser |
 
 #### Pro (free)
@@ -43,8 +89,8 @@ Everything in Standard, plus a system service, so the mouse and keyboard also re
 
 | Device | Download | Runs on |
 |---|---|---|
-| 🪟 **Windows** | [Installer x64](https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.6/TwinDesk-FullKVM-Setup-3.6.6.exe) · [Installer ARM](https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.6/TwinDesk-FullKVM-Setup-3.6.6-arm64.exe) | Windows 10 or 11 |
-| 🐧 **Linux** | [.deb x64](https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.6/TwinDesk-FullKVM-3.6.6-amd64.deb) · [.deb ARM](https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.6/TwinDesk-FullKVM-3.6.6-arm64.deb) · [AppImage x64](https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.6/TwinDesk-FullKVM-3.6.6-x86_64.AppImage) · [AppImage ARM](https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.6/TwinDesk-FullKVM-3.6.6-arm64.AppImage) | As Standard |
+| 🪟 **Windows** | [Installer x64](https://github.com/InukaAsith/TwinDesk/releases/download/v4.0.0/TwinDesk-FullKVM-Setup-4.0.0.exe) · [Installer ARM](https://github.com/InukaAsith/TwinDesk/releases/download/v4.0.0/TwinDesk-FullKVM-Setup-4.0.0-arm64.exe) | Windows 10 or 11 |
+| 🐧 **Linux** | [.deb x64](https://github.com/InukaAsith/TwinDesk/releases/download/v4.0.0/TwinDesk-FullKVM-4.0.0-amd64.deb) · [.deb ARM](https://github.com/InukaAsith/TwinDesk/releases/download/v4.0.0/TwinDesk-FullKVM-4.0.0-arm64.deb) · [AppImage x64](https://github.com/InukaAsith/TwinDesk/releases/download/v4.0.0/TwinDesk-FullKVM-4.0.0-x86_64.AppImage) · [AppImage ARM](https://github.com/InukaAsith/TwinDesk/releases/download/v4.0.0/TwinDesk-FullKVM-4.0.0-arm64.AppImage) · [Arch x64](https://github.com/InukaAsith/TwinDesk/releases/download/v4.0.0/twindesk-fullkvm-bin-4.0.0-1-x86_64.pkg.tar.zst) | As Standard |
 
 #### Portable
 
@@ -52,12 +98,12 @@ No install. Without administrator rights it does everything that doesn't need th
 
 | Device | Download | Runs on |
 |---|---|---|
-| 🪟 **Windows** | [x64](https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.6/TwinDesk-Portable-3.6.6.exe) · [ARM](https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.6/TwinDesk-Portable-3.6.6-arm64.exe) | Windows 10 or 11 |
-| 🐧 **Linux** | [AppImage x64](https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.6/TwinDesk-3.6.6-x86_64.AppImage) · [AppImage ARM](https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.6/TwinDesk-3.6.6-arm64.AppImage) | Most 64-bit distributions |
+| 🪟 **Windows** | [x64](https://github.com/InukaAsith/TwinDesk/releases/download/v4.0.0/TwinDesk-Portable-4.0.0.exe) · [ARM](https://github.com/InukaAsith/TwinDesk/releases/download/v4.0.0/TwinDesk-Portable-4.0.0-arm64.exe) | Windows 10 or 11 |
+| 🐧 **Linux** | [AppImage x64](https://github.com/InukaAsith/TwinDesk/releases/download/v4.0.0/TwinDesk-4.0.0-x86_64.AppImage) · [AppImage ARM](https://github.com/InukaAsith/TwinDesk/releases/download/v4.0.0/TwinDesk-4.0.0-arm64.AppImage) | Most 64-bit distributions |
 
 **Other ways to install.** Mac: `brew install --cask inukaasith/twindesk/twindesk`. Debian and Ubuntu: the [APT repository](https://inukaasith.github.io/twindesk-apt). iPhone: add the [AltStore / SideStore source](https://raw.githubusercontent.com/InukaAsith/TwinDesk/main/altstore.json) and updates come to you.
 
-**Verify a download.** [SHA256SUMS.txt](https://github.com/InukaAsith/TwinDesk/releases/download/v3.6.6/SHA256SUMS.txt) has the SHA-256 of every file here. In the folder you downloaded to: `shasum -a 256 -c SHA256SUMS.txt --ignore-missing` (Mac, Linux) or `Get-FileHash .\TwinDesk-Setup-3.6.6.exe` (Windows PowerShell).
+**Verify a download.** [SHA256SUMS.txt](https://github.com/InukaAsith/TwinDesk/releases/download/v4.0.0/SHA256SUMS.txt) has the SHA-256 of every file here. In the folder you downloaded to: `shasum -a 256 -c SHA256SUMS.txt --ignore-missing` (Mac, Linux) or `Get-FileHash .\TwinDesk-Setup-4.0.0.exe` (Windows PowerShell).
 
 ## Introducing Notchie
 
@@ -117,7 +163,7 @@ It dances to your music, kisses back and gets cross when poked. Dress it up, or 
 </table>
 
 <details>
-<summary><b>Everything new in 3.6.6</b></summary>
+<summary><b>Everything new in 4.0.0</b></summary>
 
 - **A title bar of TwinDesk's own** on Windows and Linux (#990 by [@anonysoul](https://github.com/anonysoul)). The logo and name head the sidebar, and glide up into the bar once you scroll. General › Appearance › Logo and name keeps them in the title bar instead.
 - **A new, flat logo.** No box around it on the Windows taskbar and in Start. On Macs with Liquid Glass its pointer is of real glass. 3.6.5's Liquid Glass, Flat, 3.6.4's, Classic and Classic Light are there to pick, and now **on Android and iPhone too** (General › Appearance › App icon).
@@ -406,7 +452,7 @@ The new look and a new Home, the Deck, the computer's apps in windows of their o
 <details>
 <summary><b>💙 Thank you</b></summary>
 
-For 3.6.6: @anonysoul, @flslwl1412, @hasanmostafa0103, @centopw, @nullifyr, @hardiksethi22, @icariantk, @bercedev, @animatorluffy, @mehmedyusufo, @r1shabhsharma05 and Felipe Nogueira.
+For 4.0.0: @Furqan136, @HaseebUllahButt, @Gianlu1107, @anonysoul, @flslwl1412, @hasanmostafa0103, @centopw, @nullifyr, @hardiksethi22, @icariantk, @bercedev, @animatorluffy, @mehmedyusufo, @r1shabhsharma05 and Felipe Nogueira.
 
 For 3.6.3: @r1shabhsharma05, @qianeric-backup, @vaibhav011286, @icariantk, @hasanmostafa0103, @amirwolf512k, @m2kyungmin, @nullifyr, @Alamgir-Office, @bercedev, @DavidGao520, @nxbeeeel, @wwlWang and @GallagherX15, for the code and translations in this release, and everyone who reported a problem or tested.
 

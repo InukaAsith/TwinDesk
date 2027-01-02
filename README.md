@@ -1545,30 +1545,33 @@ TwinDesk pairs with once:
 
 <a name="how-it-works"></a>
 <details>
-<summary><h2>⚙️ How it works</h2> <sub>the Electron app, the native helpers, the Rust lane and the links between devices</sub></summary>
+<summary><h2>⚙️ How it works</h2> <sub>the engine, the window, the native helpers, the Rust lane and the links between devices</sub></summary>
 
 <p align="center">
-  <img src=".github/assets/how-it-works.svg" alt="Architecture: an Electron app and a native helper on each computer, linked by a TLS control channel, WebRTC media and system services" width="100%">
+  <img src=".github/assets/how-it-works.svg" alt="Architecture: TwinDesk’s engine and a native helper on each computer, linked by a TLS control channel, WebRTC media and system services" width="100%">
 </p>
 
-Each computer runs an **Electron app**, which handles the window, pairing, the link and the state
-machines. Next to it runs a small **native helper** for everything the OS keeps to itself:
+Each computer runs TwinDesk's **engine** (C++, `core/engine`): pairing, the link, and the state machines. Its **window** is a second
+small program (`core/shell`) that draws the pages with the system's own web view, and is gone when you close it. Next to it runs a small **native helper** for everything the OS keeps to itself:
 capturing and injecting input, virtual displays, gestures, window capture and native drag and drop.
 Inside each helper, **tdfast** (Rust) runs the tdv2 input lane.
 
 | Folder | What's in it |
 |---|---|
-| `mac/` | macOS app (Electron) |
+| `core/engine/` | The engine of every computer's TwinDesk (C++17) |
+| `core/shell/` | Its window, tray and menus on each system |
+| `core/screen/` `core/tdstream/` | Capturing, encoding and showing screens, and TdStream, which carries them ([how](docs/tdstream.md)) |
+| `mac/` | The Mac's pages and packaging |
 | `mac-helper/` | macOS helper (Swift): virtual display, event tap, input injection, audio, apps, SMB |
-| `windows/` | Windows app (Electron) and installer |
+| `windows/` | The pages on Windows, and the installer |
 | `windows-helper/` | Windows helper (C#): hooks, SendInput, Raw Input touchpad, window capture, native drag |
-| `linux/` | Linux app (Electron) |
+| `linux/` | The pages on Linux, and its packages |
 | `linux-helper/` | Linux helper (C): XInput2 / XTest on X11, evdev / uinput on Wayland, XRandR, window list, XDND edge strip |
 | `core/tdfast/` | The tdv2 input lane (Rust, C ABI), linked into every helper |
 | `android/` | Android app (Kotlin, Jetpack Compose); the computers drive the phone through adb and [scrcpy](https://github.com/Genymobile/scrcpy)'s server |
 | `ios/` | iPhone and iPad app (SwiftUI, iOS 16+): the app, the Share Screen broadcast extension and the share extension, built in CI into an unsigned IPA |
 | `web/` | TwinDesk Web, the browser client each computer serves at `twindesk.local` (a PWA with Web Push) |
-| `shared/` | Used by every app: the wire protocol, the input lane, fx2, ReZume, the Bluetooth pipe and Wi-Fi Direct links, the phone hub, shared folders, frame generation and icons |
+| `shared/` | The pages every computer's app shares, their texts in 19 languages and icons |
 
 The link between two devices is one TLS session wherever it runs: on the local network, through
 a phone's USB cable (adb), or through **Bluetooth LE** (a GATT pipe of TwinDesk's own,
@@ -1588,46 +1591,20 @@ everything through the one TCP port ([how](docs/protocol.md#ports-of-your-own-92
 
 <a name="electron"></a>
 <details>
-<summary><h2>🪶 Electron, and why TwinDesk isn't a memory hog</h2> <sub>what runs in Chromium, what doesn't, and what it costs</sub></summary>
+<summary><h2>🪶 No Electron: what TwinDesk costs</h2> <sub>native since TwinDesk 4, and what that changed</sub></summary>
 
-"Electron app" often means "a browser tab that eats a gigabyte". TwinDesk uses Electron for what
-Chromium is genuinely best at, and keeps everything else out of it.
+Until 3.6, TwinDesk was an Electron app. TwinDesk 4 is native C++ on Windows, Mac and Linux, with no Electron and no Node.js.
 
-**What Electron does here**
+- **In the tray, 8.7× less memory** than 3.4: 75 MB where it took 654 (Linux, every program's resident memory added up). The window's
+  pages are programs of their own that go when you close it.
+- **The pointer reaches the next screen 85× sooner:** 1.7 ms where it waited 150, over an edge with its resistance off.
+- **The Windows installer is 29 MB,** where 3.6.5's was 133.
+- **Nothing loads until you turn it on,** and idle links don't ping every second.
+- **Input never waits for anything else.** Mouse moves go from the OS's input hook to the network and into the other OS through the
+  native helper and `tdfast`, a Rust core.
 
-- **The windows** you click around in: the pages, the sidebar, settings. One codebase draws the same
-  app on Mac, Windows and Linux, which is why a Mac and a PC pair exactly like two Macs.
-- **Media.** Chromium's WebRTC stack gives TwinDesk hardware H.264/H.265 encoding and decoding,
-  low-latency screen streaming, cameras and sound on every OS, battle-tested by billions of video
-  calls. Writing that natively three times would be slower to ship and less reliable.
-- **The session logic** (pairing, the link, state machines) in Node, shared with every platform.
-
-**What Electron doesn't do**
-
-- **Input never touches JavaScript.** Mouse moves go from the OS's input hook to the network and back
-  into the other OS through a small native helper (Swift on Mac, C# on Windows, C on Linux) and
-  `tdfast`, a Rust core. Nothing is allocated per move, so no garbage collector can stall your pointer.
-- **Files** move in a separate utility process (fx2), started only when a transfer needs it.
-
-**Why it stays light**
-
-- **Nothing loads until you turn it on.** Every feature is off on a new install, and a feature that's
-  off isn't even required into memory.
-- **Windows that aren't needed go away.** Hidden helper windows (popups, viewers, the HUD) are closed
-  after 30 seconds of not being needed, instead of keeping a renderer alive all day.
-- **Event-driven, not polling.** Idle links don't ping every second, and timers run only while
-  something needs them. In the tray on a Mac, TwinDesk measured **about 0.3% CPU** for the app and
-  **0%** for its helper.
-- **It starts fast:** compiled code is cached on disk, and each window loads English plus its own
-  language only.
-
-**What it costs.** On a MacBook Air, with the window open and an Android phone connected, all of
-TwinDesk's processes together used **147 MB** (resident memory, measured while writing this). Most of
-that is Chromium itself, the same engine your browser and chat apps already keep in memory, and it
-doesn't grow with how long TwinDesk runs.
-
-Want to see what your session uses? **General › Advanced › Engines in use** lists the input lane,
-the file engine and the connection in use right now, and why a faster one isn't, if it isn't.
+Want to see what your session uses? **General › Advanced › Engines in use** lists the input lane, the screen's and the file engine in
+use right now, and why a faster one isn't, if it isn't.
 
 </details>
 
@@ -1635,69 +1612,51 @@ the file engine and the connection in use right now, and why a faster one isn't,
 <details>
 <summary><h2>🛠 Build and run</h2> <sub>macOS, Windows, Linux, NixOS, Android and GitHub Actions</sub></summary>
 
-You need [Node.js](https://nodejs.org) 18+ on every platform, and [Rust](https://rustup.rs) for the
-native input lane (without cargo the helpers build without it and Node's lane is used).
+You need [Rust](https://rustup.rs) and a C++17 compiler on every platform, and [Node.js](https://nodejs.org) 20+ to put the packages
+together. `core/engine` also has its tests (`core/engine/test`).
 
 ### macOS (13 Ventura or later)
 
 ```sh
-xcode-select --install          # Swift compiler for the helper
-rustup target add aarch64-apple-darwin x86_64-apple-darwin
-cd mac
-npm install
-npm run build:helper
-npm start                       # run from source
-npm run dist && npm run dmg     # build TwinDesk.app and TwinDesk-<version>-<arch>.dmg in mac/dist/
+core/build-app-mac.sh           # core/shell/out/TwinDesk.app, for this Mac's architecture
 ```
 
-The disk image is named after the app inside it: `TwinDesk-3.6.5-arm64.dmg` for Apple Silicon,
-`TwinDesk-3.6.5-x64.dmg` for Intel. Keep `arm64` and `x64` in the names on a release: the in-app
-updater picks the one for each Mac by them. `npm run dist:x64 && npm run dmg` (or `npm run
-dmg:intel`) builds the Intel app from an Apple Silicon Mac, cross-compiling the helpers and tdfast.
-
-On first launch, TwinDesk asks for **Screen Recording**, **Accessibility** and **Input
-Monitoring** (once; after that the General page shows each permission's status).
-
-`npm run dist` signs the app with a certificate of its own, made the first time in
-`~/.twindesk-signing` (keep a backup). macOS keeps permissions per signature, so with the same
-certificate they carry over when an update is dragged into Applications.
+It fetches and builds its own OpenSSL, libpng and Opus, and signs the app with a certificate of its own, made the first time in
+`~/.twindesk-signing` (keep a backup). macOS keeps permissions per signature, so with the same certificate they carry over an update.
+On first launch TwinDesk asks for **Screen Recording**, **Accessibility** and **Input Monitoring** once.
 
 ### Windows 10 / 11
 
+In a Visual Studio x64 prompt, with Rust's `x86_64` and `aarch64-pc-windows-msvc` targets and OpenSSL:
+
 ```bat
+core\shell\build-windows.cmd
+core\screen\build-windows.cmd
+core\engine\test\build-windows.cmd engine
+windows-helper\build.cmd
 cd windows
 npm install
-npm run build:helper            :: .NET Framework's csc.exe, and tdfast.dll with cargo
-npm start
-npm run dist                    :: NSIS installer in windows\dist\
-npm run dist -- arm64           :: the Windows on ARM installer (or `x64 arm64` for both)
+node installer/build.js release x64 arm64            :: the installers, in windows\dist
+node installer/build.js release portable x64 arm64   :: TwinDesk Portable
 ```
 
-For the arm64 lane, `rustup target add aarch64-pc-windows-msvc`. The installer adds the firewall
-rules (for every network profile, and one for the helper's input lane). The Setup screen, shown
-once, offers to fix the firewall if something changed and to install the optional Virtual Display
-Driver for Extend.
+It wants Microsoft's WebView2 installer as `windows\dist\MicrosoftEdgeWebview2Setup.exe`; `packages.yml` shows each step.
 
 ### Linux (X11 or Wayland)
 
 ```sh
-sudo apt install build-essential libx11-dev libxi-dev libxtst-dev libxext-dev libxrandr-dev libxfixes-dev
-cd linux
-npm install
-npm run build:helper
-npm start
-npm run dist                    # AppImage and .deb in linux/dist/
+docker build -t twindesk-release linux/installer
+docker run --rm -v "$PWD:/src" twindesk-release sh linux/installer/build-programs.sh
+cd linux && npm install && node installer/build.js release   # AppImage and .deb in linux/dist/
 ```
 
-The Setup screen walks you through the rest. On Wayland that means input access (one admin
-prompt, then log out and back in once). Extend on GNOME Wayland uses Python 3 with GObject and
-GStreamer's PipeWire plugin (`python3-gi`, `gstreamer1.0-pipewire`), which GNOME desktops already have.
+The Setup screen walks you through the rest. On Wayland that means input access (one admin prompt, then log out and back in once).
 
 <a name="nixos--nix-flakes"></a>
 
 #### NixOS & Nix Flakes
 
-TwinDesk includes a `flake.nix` with package, dev shell, and NixOS module support:
+The `flake.nix` gives TwinDesk 3.6.5 for now, with its package, dev shell and NixOS module:
 
 ```sh
 nix run github:InukaAsith/TwinDesk   # run directly
@@ -1716,18 +1675,6 @@ nix develop                           # development environment
 See [docs/nixos.md](docs/nixos.md) for full options (firewall, Wi-Fi Direct capability wrappers,
 virtual displays, and more).
 
-#### Testing the Linux app from a Mac
-
-`linux/scripts/vm-test.sh` runs it in a [Parallels Desktop](https://www.parallels.com) Linux VM: it
-copies this checkout into the VM, builds the helper, starts TwinDesk in the VM's desktop session and
-drives it from the Mac.
-
-```sh
-linux/scripts/vm-test.sh start            # sync, build and (re)start it in the VM
-linux/scripts/vm-test.sh shot linux.png   # screenshot of its window
-linux/scripts/vm-test.sh log
-```
-
 ### Android
 
 ```sh
@@ -1737,31 +1684,18 @@ cd android
 
 `standard` is the build people download. `full` adds notification access, the SMS permissions
 (Messages) and the Accessibility service, which Play Protect blocks in downloaded apps; the computers
-install it over wireless debugging, so `npm run dist` on each platform bundles the newest
-`android/dist/*-full.apk`.
+install it over wireless debugging.
 
 <a name="github-actions"></a>
 
 ### GitHub Actions
 
-**Build Android**, **Build Linux**, **Build Windows** and **Build AUR** (Actions tab › Run workflow)
-make the standard and full APKs, the AppImage and .deb, the x64 and arm64 installers with the
-native lane, and the Arch package. Set the `ANDROID_KEYSTORE` secret to the key the Android app is
-signed with (`base64 -i ~/.android/debug.keystore`): the APKs then install over existing ones, and
-the Linux and Windows builds carry the full Android app.
-
-**Build Linux** with `full-kvm` and a release tag also builds the x86_64 Arch package
-(`twindesk-fullkvm-bin`) from the uploaded amd64 .deb. To build either Arch package again,
-run **Build AUR** with the same tag and edition. The package goes on the GitHub release,
-and the workflow artifact includes the PKGBUILD and .SRCINFO.
-
-**Build Windows** signs the installers through [SignPath](#code-signing): set the
-`SIGNPATH_API_TOKEN` secret to the SignPath CI user's API token and pick the signing policy
-(`test-signing`, `release-signing`, or `none` for unsigned) when running the workflow. Alternatively,
-to Authenticode-sign with a certificate of your own, set `WIN_CSC_LINK` to a base64-encoded
-code-signing `.pfx` and `WIN_CSC_KEY_PASSWORD` to its password (run with signing `none`). When
-`WIN_CSC_LINK` is set, the build fails if signing can't complete instead of publishing an unsigned
-installer.
+**TwinDesk 4 installers** and **TwinDesk 4 for Linux** (Actions tab › Run workflow) make every file of a release, put each over the last
+release's and see that it starts: the Windows installers, Pro and Portable (x64 and ARM), the Mac's disk images, the APKs, and Linux's
+.deb, AppImage and Arch packages. With a release's tag they put the files on it. **Build iOS** makes the unsigned IPA.
+Set the `ANDROID_KEYSTORE` secret to the key the Android app is signed with (`base64 -i ~/.android/debug.keystore`), and
+`MAC_SIGNING_P12` to the Mac's certificate: only then they go over the ones people have. `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` sign
+the Windows files, if set.
 
 </details>
 
