@@ -43,10 +43,12 @@ void PhoneTerm::closed(const std::string &id) { // a lock screen or a walk past 
 
 bool PhoneTerm::message(const Json &m, const std::string &from) {
   const std::string &t = m["t"].s();
-  if (t != "term.open" && t != "term.in" && t != "term.size" && t != "term.ack" && t != "term.close") return false;
+  if (t != "term.open" && t != "term.in" && t != "term.size" && t != "term.ack" && t != "term.close" && t != "term.allow") return false;
   const auto p = h_.peer(from);
   const std::string &id = m["id"].s();
-  if (!p || !p->phone || id.empty() || id.size() > 40) return true;
+  if (!p || !p->phone) return true;
+  if (t == "term.allow") return allow(from, m["on"].yes()), true;
+  if (id.empty() || id.size() > 40) return true;
   if (t == "term.open") return open(from, id, sized(m["cols"], 500), sized(m["rows"], 300)), true;
   const It i = find(from, id);
   if (i == all_.end()) { // ended meanwhile, or not allowed yet
@@ -78,14 +80,26 @@ void PhoneTerm::open(const std::string &of, const std::string &id, int cols, int
   h_.send(of, Json{{"t", "term.wait"}, {"id", id}});
   const bool already = asking_.count(of);
   asking_[of] = {id, cols, rows};
-  if (already) return;
+  if (!already) ask(of);
+}
+
+// The phone's own switch: on, the person here is asked; off, it may no longer.
+void PhoneTerm::allow(const std::string &of, bool on) {
+  if (!on) return set(of, false);
+  if (!h_.on() || may(of) || !h_.ask) return can(of);
+  if (asking_.try_emplace(of).second) ask(of);
+}
+
+void PhoneTerm::ask(const std::string &of) {
   const auto p = h_.peer(of);
   h_.ask(p ? p->name : "", [this, of, w = std::weak_ptr<bool>(alive_)](bool yes) {
     if (w.expired()) return;
     const Want k = asking_[of];
     asking_.erase(of);
     if (yes) set(of, true);
-    if (!h_.peer(of) || k.id.empty()) return;
+    if (!h_.peer(of)) return;
+    if (!yes) can(of); // its switch goes back
+    if (k.id.empty()) return;
     if (yes && may(of)) return start(of, k.id, k.cols, k.rows);
     h_.send(of, Json{{"t", "term.end"}, {"id", k.id}, {"why", "not_allowed"}});
   });
@@ -146,6 +160,7 @@ void PhoneTerm::set(const std::string &id, bool on) {
   if (l.size() > 32) l.erase(l.begin());
   h_.allow(l);
   apply();
+  if (!on) can(id); // the others are told there
 }
 void PhoneTerm::apply() {
   for (It i = all_.begin(); i != all_.end();) {

@@ -54,6 +54,18 @@ static void rules(Loop &loop) {
   t.message(Json{{"t", "term.in"}, {"id", "a"}, {"d", js::base64("ls\n")}}, "ph");
   CHECK(shells[0]->in == "ls\n");
 
+  // Its own switch: off ends its shells, on asks the person here again.
+  t.message(Json{{"t", "term.allow"}, {"on", false}}, "ph");
+  CHECK(allowed.empty() && shells[0]->gone && last()["t"].is("term.can") && last()["allowed"].is(false));
+  t.message(Json{{"t", "term.allow"}, {"on", true}}, "ph"), t.message(Json{{"t", "term.allow"}, {"on", true}}, "ph");
+  CHECK(asked == 3 && allowed.empty());
+  answer(false);
+  CHECK(last()["t"].is("term.can") && last()["allowed"].is(false));
+  t.message(Json{{"t", "term.allow"}, {"on", true}}, "ph"), answer(true);
+  CHECK(asked == 4 && allowed.size() == 1 && shells.size() == 1 && last()["t"].is("term.can") && last()["allowed"].is(true));
+  shells.clear(), t.message(ask("term.open", "a"), "ph");
+  CHECK(shells.size() == 1);
+
   // It waits for a phone that reads slowly.
   shells[0]->h.out(std::string(PhoneTerm::kAhead, 'x'));
   CHECK(!shells[0]->paused);
@@ -79,7 +91,7 @@ static void rules(Loop &loop) {
   t.set("ph", false); // the page's switch: at once
   for (const auto &s : shells) CHECK(s->gone);
   on = false, t.message(ask("term.open", "a"), "ph");
-  CHECK(last()["why"].is("off") && asked == 2);
+  CHECK(last()["why"].is("off") && asked == 4);
 }
 
 static void shell(Loop &loop) {

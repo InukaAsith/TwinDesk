@@ -70,7 +70,7 @@ class Store(private val ctx: Context) {
         set(v) = prefs.edit().putString("mode", v).apply()
 
     // Values shared with the computer (pair.sync {key, value}, as the phone's): res, the picture's
-    // Resolution (0: the screen's own, 1080, 1440, 2160), and pace, its Smoothness (fast, smooth, steady).
+    // Resolution (0: the screen's own, 720, 1080, 1440, 2160), and pace, its Smoothness (fast, smooth, steady).
     fun value(key: String, def: String): String = prefs.getString("value.$key", def) ?: def
     fun setValue(key: String, v: String) = prefs.edit().putString("value.$key", v).apply()
 

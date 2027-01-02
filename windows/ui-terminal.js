@@ -43,7 +43,8 @@ UI.tab({
         cmdRow,
       ] },
     );
-    pcs.append(pair.el);
+    const one = el('div', {}, [pair.el]);
+    pcs.append(one);
     // Multi-device: every computer of the mesh, asked and allowed one by one (shared/ui/ui-term-mesh.js).
     const tm = window.TermMesh ? TermMesh.create() : null;
     if (tm) pcs.append(tm.el);
@@ -55,7 +56,7 @@ UI.tab({
     if (gridCard) pcs.append(gridCard);
     return (s) => {
       if (phones) phones.render(s);
-      pcs.style.display = UI.deviceKind(s) === 'computer' ? 'contents' : 'none';
+      one.hidden = UI.deviceKind(s) !== 'computer'; // with a phone: its switch above, and Multi-device's computers
       if (gridCard) { gridCard.hidden = !s.mesh; if (s.mesh) grid.render(s.matrix); }
       if (tm) tm.render(s.termMesh);
       const t = s.terminal;

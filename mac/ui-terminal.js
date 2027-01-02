@@ -30,12 +30,11 @@ UI.tab({
     const inRow = UI.row(I18n.t('Let {name} open shells on {me}'), '', [inSw], { literalHint: true });
     const rl = UI.row(I18n.t('Remote Login'), '', [UI.button(I18n.t('Settings'), () => api.openSharingSettings(), 'small')]);
     const how = UI.row(I18n.t('On {name}'), '', [el('code', { class: 'mono', text: 'ssh twindesk' })]);
-    pcs.append(
-      UI.pair(
-        UI.dir('m2w', [outRow, cmdRow]),
-        UI.dir('w2m', [inRow, rl, how]),
-      ),
-    );
+    const one = el('div', {}, [UI.pair(
+      UI.dir('m2w', [outRow, cmdRow]),
+      UI.dir('w2m', [inRow, rl, how]),
+    )]);
+    pcs.append(one);
     // Multi-device: every computer of the mesh, asked and allowed one by one (shared/ui/ui-term-mesh.js).
     const tm = window.TermMesh ? TermMesh.create() : null;
     if (tm) pcs.append(tm.el);
@@ -45,7 +44,7 @@ UI.tab({
     if (gridCard) pcs.append(gridCard);
     return (s) => {
       if (phones) phones.render(s);
-      pcs.style.display = UI.deviceKind(s) === 'computer' ? 'contents' : 'none';
+      one.hidden = UI.deviceKind(s) !== 'computer'; // with a phone: its switch above, and Multi-device's computers
       if (gridCard) { gridCard.hidden = !s.mesh; if (s.mesh) grid.render(s.matrix); }
       if (tm) tm.render(s.termMesh);
       const t = s.terminal;

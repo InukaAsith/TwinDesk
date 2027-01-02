@@ -26,13 +26,13 @@ final class Term: Feature {
     }
 
     override func onClosed() {
-        DispatchQueue.main.async { self.can = nil; self.state(); self.core.changed() }
+        DispatchQueue.main.async { self.can = nil; self.asking = false; self.state(); self.core.changed() }
     }
 
     override func onMessage(_ t: String, _ m: JSON) -> Bool {
         guard t.hasPrefix("term.") else { return false }
         DispatchQueue.main.async {
-            if t == "term.can" { self.can = m; self.state(); self.core.changed(); return }
+            if t == "term.can" { self.can = m; self.asking = false; self.state(); self.core.changed(); return }
             if let p = self.page { p.post(m); return }
             // Nobody looks: what's drawn is kept there, and the program must not wait for this iPhone.
             let id = m.str("id", max: 40)
@@ -80,21 +80,39 @@ final class Term: Feature {
         case "tui.keys": core.store.setFlag("term.keys", m.bool("open")) // all the rows of keys
         case "tui.copy": UIPasteboard.general.string = m["text"] as? String
         case "tui.paste": if let s = UIPasteboard.general.string, !s.isEmpty { h.post(["t": "tui.paste", "text": String(s.prefix(500_000))]) }
-        case "tui.ssh": other(h)
+        case "tui.ssh": openSsh { ok in if !ok { h.post(["t": "tui.nossh"]) } }
         case let t where t.hasPrefix("term."): _ = core.send(m)
         default: break
         }
     }
 
-    // Another terminal app (Termius, Blink, Prompt …): the ssh link each of them takes.
-    private func other(_ h: WebHost) {
-        guard let s = can?["ssh"] as? JSON, let host = core.host else { return }
+    // Another terminal app (Termius, Blink, Prompt …): the ssh link each of them takes, or the command.
+    private var server: (user: String, host: String, port: Int)? {
+        guard core.connected, let s = can?["ssh"] as? JSON, let h = core.host, !h.address.isEmpty, h.address != "127.0.0.1", h.address != "localhost" else { return nil }
+        let user = s.str("user")
+        return user.isEmpty ? nil : (user, h.address, s.int("port", 22))
+    }
+    var command: String? { // as term.js's
+        guard let s = server else { return nil }
+        let at = "\(s.user)@\(s.host)"
+        let plain = at.unicodeScalars.allSatisfy { CharacterSet.alphanumerics.contains($0) || "_.@:%-".unicodeScalars.contains($0) }
+        return "ssh " + (s.port != 22 ? "-p \(s.port) " : "") + (plain ? at : "'" + at.replacingOccurrences(of: "'", with: "'\\''") + "'")
+    }
+    func openSsh(_ done: @escaping (Bool) -> Void) {
+        guard let s = server else { return done(false) }
         var u = URLComponents()
         u.scheme = "ssh"
-        u.user = s.str("user")
-        u.host = host.address.contains(":") ? "[\(host.address)]" : host.address
-        u.port = s.int("port", 22)
-        guard let url = u.url else { h.post(["t": "tui.nossh"]); return }
-        UIApplication.shared.open(url) { ok in if !ok { h.post(["t": "tui.nossh"]) } }
+        u.user = s.user
+        u.host = s.host.contains(":") ? "[\(s.host)]" : s.host
+        u.port = s.port
+        guard let url = u.url else { return done(false) }
+        UIApplication.shared.open(url) { ok in done(ok) }
+    }
+
+    // The page's switch: on, the person at the computer is asked; off, this iPhone may no longer.
+    private(set) var asking = false
+    func allow(_ on: Bool) {
+        if core.send(msg("term.allow", ["on": on])) { asking = on }
+        core.changed()
     }
 }

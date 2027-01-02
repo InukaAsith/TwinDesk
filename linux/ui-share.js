@@ -46,7 +46,8 @@ UI.tab({
     ];
     const extendSize = UI.select(EXTEND_SIZES, (v) => set({ extendSize: v }));
     const streamSize = UI.select([
-      { value: 1080, label: t('1080p (1920 × 1080), fastest') },
+      { value: 720, label: t('720p (1280 × 720), fastest') },
+      { value: 1080, label: '1080p (1920 × 1080)' },
       { value: 1440, label: t('1440p (2560 × 1440), sharper') },
       { value: 2160, label: t('4K (3840 × 2160), sharpest') },
       { value: 0, label: t('Full size') },

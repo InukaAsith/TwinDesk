@@ -358,7 +358,7 @@ class Tv private constructor(val ctx: Context) : Link.Events {
 
     // ---- values shared with the computer (pair.sync), as the phone app's PairSync ----
 
-    val RES = listOf(1080 to "1080p", 1440 to "1440p", 2160 to "4K", 0 to "Original")
+    val RES = listOf(720 to "720p", 1080 to "1080p", 1440 to "1440p", 2160 to "4K", 0 to "Original")
     val PACE = listOf("fast" to "Fast", "smooth" to "Smooth", "steady" to "Steady")
 
     private fun onSync(m: JSONObject) {

@@ -566,7 +566,8 @@
   };
   // A page's introduction in place of its settings. Not File Sharing's: with nothing connected it shows
   // its File Shelf and Share by QR code at once (shared/ui/ui-look.js, UI.tabbed); its scene stays (Explore).
-  const NO_INTRO = ['files'];
+  // Nor Terminal's: its switches, the phones' too, are there at once.
+  const NO_INTRO = ['files', 'terminal'];
   const has = (id) => base(id) in SCENE && !NO_INTRO.includes(base(id));
   const skip = (id) => { NO_INTRO.push(base(id)); }; // a plugin's card is on that page (shared/ui/ui-plugins.js): the introduction would hide it
 

@@ -65,7 +65,7 @@
       const direct = UI.switch((v) => api.setPhone({ direct: v }), { label: tr('Skip adbd') });
       const lowLatency = UI.switch((v) => api.setPhone({ lowLatency: v }), { label: tr('Low latency') });
       // TwinDesk 4: who sends the phone's screen and apps here (settings.phone.engine).
-      const engine = UI.select([{ value: '', label: 'scrcpy' }, { value: 'own', label: tr('TwinDesk, new') }], (v) => api.setPhone({ engine: v }));
+      const engine = UI.select([{ value: 'own', label: 'TwinDesk' }, { value: 'scrcpy', label: 'scrcpy' }], (v) => api.setPhone({ engine: v }));
       const engineRow = UI.row(tr('Sent by'), tr('TwinDesk sends the picture over UDP on Wi-Fi: less delay when the network is busy. Needs TwinDesk on the phone. Where it can’t, scrcpy takes over. For windows opened from now on.'), [engine]);
       const fps = UI.select([{ value: '120', label: tr('120 fps') }, { value: '60', label: tr('60 fps') }, { value: '30', label: tr('30 fps, lighter') }], (v) => api.setPhone({ fps: Number(v) }));
       const fpsRow = UI.row(tr('Frame rate'), tr('120 fps is smoother where the phone’s screen runs at 120 Hz. It takes more of its battery. For windows opened from now on.'), [fps]); // TwinDesk 4

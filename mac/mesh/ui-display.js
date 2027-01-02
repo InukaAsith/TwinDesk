@@ -75,7 +75,8 @@ UI.tab({
     const vdCard = UI.card(I18n.t('Virtual displays'), [vdList]);
 
     const streamSize = UI.select([
-      { value: 1080, label: I18n.t('1080p, fastest') },
+      { value: 720, label: I18n.t('720p, fastest') },
+      { value: 1080, label: '1080p' },
       { value: 1440, label: I18n.t('1440p, sharper') },
       { value: 2160, label: I18n.t('4K (2160p), sharpest') },
       { value: 0, label: I18n.t('Full size') },

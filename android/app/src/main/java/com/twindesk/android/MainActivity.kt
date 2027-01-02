@@ -429,8 +429,7 @@ fun App(core: Core, resumed: Int) {
                 // Line icons; the open page's is a pill in the accent with its name.
                 // The bar floats off the edges, rounded (the tablet keeps the sidebar). Search is the
                 // round button at the right (Search.kt). Holding the bar opens Arrange.
-                // Typing in the terminal: its own keys are there instead.
-                if (more || tab != Tab.Terminal || WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0) PhoneBottomChrome(buildList {
+                PhoneBottomChrome(buildList {
                     for (n in BOTTOM) add(BottomDest(
                         if (n.tab == Tab.Connection) tr("Connect") else n.title,
                         n.icon, !more && n.tab == tab, n.tab != null && isOn(core, n.tab),
@@ -591,11 +590,6 @@ private fun Page(core: Core, v: Int, resumed: Int, tab: Tab, modifier: Modifier)
         Column(modifier.fillMaxHeight().padding(horizontal = 24.dp, vertical = 20.dp)) { Column(Modifier.widthIn(max = 820.dp).weight(1f).align(Alignment.CenterHorizontally)) { DropPage(core, v) } }
         return
     }
-    // Terminal: all of the page.
-    if (tab == Tab.Terminal && !peerMode(core)) {
-        Box(modifier.fillMaxSize()) { TermPage(core, resumed) }
-        return
-    }
     // Flick: its list is the height of the screen.
     if (tab == Tab.Flick) {
         var intro by remember { mutableStateOf(Flick.linked(core) && core.store.prefsString("flick.tour", "").isEmpty()) }
@@ -627,7 +621,8 @@ private fun Page(core: Core, v: Int, resumed: Int, tab: Tab, modifier: Modifier)
                 Tab.Files -> FilesPage(core, v)
                 Tab.Flick -> Unit // above
                 Tab.Rezume -> RezumePage(core, v)
-                Tab.Drop, Tab.Terminal -> Unit // above
+                Tab.Terminal -> TermPage(core, v)
+                Tab.Drop -> Unit // above
                 Tab.Activity -> ActivityPage(core, v)
                 Tab.Sound -> SoundPage(core, v)
                 Tab.Media -> MediaPage(core, v)
@@ -1371,7 +1366,7 @@ private fun ScreenPage(core: Core, v: Int) {
         @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
         // The same setting as Share screen › Resolution on the computer (pair.sync "res"): either side changes both.
         MacRow(tr("Resolution"), tr("Share screen › Resolution on {name}", "name" to name), first = true) {
-            Choice(listOf(1080 to "1080p", 1440 to "1440p", 2160 to "4K", 0 to tr("Full")), res.toIntOrNull(), fill = LocalConfiguration.current.screenWidthDp < 600) { core.sync.setValue("res", it) }
+            Choice(listOf(720 to "720p", 1080 to "1080p", 1440 to "1440p", 2160 to "4K", 0 to tr("Full")), res.toIntOrNull(), fill = LocalConfiguration.current.screenWidthDp < 600) { core.sync.setValue("res", it) }
         }
         if (TdNative.there) MacRow(tr("Stream"), tr("TdStream is the fastest. Where it can’t get through, WebRTC takes over.")) {
             Choice(listOf(false to "TdStream", true to "WebRTC"), s.webrtc, fill = LocalConfiguration.current.screenWidthDp < 600) { s.setWebrtc(it) }

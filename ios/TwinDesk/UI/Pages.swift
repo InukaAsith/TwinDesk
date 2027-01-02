@@ -31,6 +31,7 @@ struct ReceiveScreenView: View {
                     CardHeader(symbol: "aspectratio.fill", color: TDColor.accent, title: tr("Resolution"))
                     Picker(tr("Resolution"), selection: Binding<Int>(get: { _ = core.tick; return Int(core.sync.value("res")) ?? 1080 },
                                                                        set: { core.sync.setValue("res", $0 as Any) })) {
+                        Text("720p").tag(720)
                         Text("1080p").tag(1080)
                         Text("1440p").tag(1440)
                         Text("4K").tag(2160)

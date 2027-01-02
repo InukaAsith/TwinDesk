@@ -397,7 +397,7 @@ Json pairSync(const Json &v, bool win) { // {device: {feature: {out, in}}}, and 
       const auto keep = [&x, &d = d](const char *k) { if (d[k].kind() == Json::Bool) x.set(k, d[k]); };
       if (!one(d["pace"], {"fast", "smooth", "steady"}, "").empty()) x.set("pace", d["pace"]);
       if (win) keep("rezume");
-      if (win && (d["res"].is(0) || d["res"].is(1080) || d["res"].is(1440) || d["res"].is(2160))) x.set("res", d["res"]); // with a phone
+      if (win && (d["res"].is(0) || d["res"].is(720) || d["res"].is(1080) || d["res"].is(1440) || d["res"].is(2160))) x.set("res", d["res"]); // with a phone
       keep("gestures");
       if (win) keep("syncPads"), keep("ble");
       keep("keyboard"), keep("reverseScroll"); // with a phone
@@ -567,7 +567,7 @@ Json settings::normalize(const Json &s, bool win) {
   o.set("notifs", k);
   o.set("ancs", ancs(s["ancs"]));
 
-  Json height = one(pcs["maxHeight"], {0, 1080, 1440, 2160}, 1080);
+  Json height = one(pcs["maxHeight"], {0, 720, 1080, 1440, 2160}, 1080);
   if (win && pcs["maxHeight"].is("extend")) height = "extend"; // it follows the screen made for the viewer
   k = Json{{"monitor", pcs["monitor"].s()}, {"mbps", one(pcs["mbps"], {10, 20, 30, 50, 80}, 30)}, {"maxHeight", height}, {"fps", one(pcs["fps"], {0, 30, 60, 120}, 0)}, {"soundKbps", one(pcs["soundKbps"], {0, 64, 96, 128, 192}, 0)}, {"extendSize", extendSize(pcs["extendSize"], win)},
     {"sound", off(pcs["sound"])}, {"input", yes(pcs["input"])}, {"codec", one(pcs["codec"], {"h265"}, "h264")}, {"webrtc", off(pcs["webrtc"])}};
@@ -598,7 +598,7 @@ Json settings::normalize(const Json &s, bool win) {
   else k.set("panel", yes(ph["panel"]));
   k.set("enterSends", yes(ph["enterSends"])), k.set("enterAll", off(ph["enterAll"])), k.set("uhid", off(ph["uhid"])), k.set("arrowSwipe", off(ph["arrowSwipe"])), k.set("adbHold", yes(ph["adbHold"]));
   if (win) k.set("fingerUnlock", off(ph["fingerUnlock"]));
-  k.set("hopWake", yes(ph["hopWake"])), k.set("hover", yes(ph["hover"])), k.set("direct", off(ph["direct"])), k.set("engine", one(ph["engine"], {"own"}, "")), k.set("fps", one(ph["fps"], {30, 120}, 60)), k.set("lowLatency", off(ph["lowLatency"])), k.set("manageApps", manage);
+  k.set("hopWake", yes(ph["hopWake"])), k.set("hover", yes(ph["hover"])), k.set("direct", off(ph["direct"])), k.set("engine", one(ph["engine"], {"scrcpy"}, "own")), k.set("fps", one(ph["fps"], {30, 120}, 60)), k.set("lowLatency", off(ph["lowLatency"])), k.set("manageApps", manage);
   o.set("phone", k);
 
   k = Json{{"ble", yes(net["ble"])}, {"blePc", off(net["blePc"])}, {"bleWifiOff", yes(net["bleWifiOff"])}, {"bleSteady", off(net["bleSteady"])}, {"autoPhone", off(net["autoPhone"])}, {"hotspots", hotspots(net["hotspots"])},

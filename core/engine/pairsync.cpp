@@ -123,7 +123,7 @@ PairValues pairValues(bool mac) {
   return {
     {"rezume", {"rezume", "on"}, both, false, "rezume"},
     {"pace", mac ? PairPath{"sharing", "pace"} : PairPath{"monitor", "pacing"}, {"fast", "smooth", "steady"}},
-    {"res", mac ? PairPath{"streamMaxHeight"} : PairPath{"pcScreen", "maxHeight"}, {0, 1080, 1440, 2160}, true},
+    {"res", mac ? PairPath{"streamMaxHeight"} : PairPath{"pcScreen", "maxHeight"}, {0, 720, 1080, 1440, 2160}, true},
     {"gestures", {"kvm", "gestures"}, both},
     {"syncPads", {"kvm", "syncPads"}, both},
     {"ble", {"kvm", "ble"}, both},

@@ -499,6 +499,7 @@ Phone to computer:
 
 - `term.open {id, cols, rows}`: a new one, or, with an `id` it had, that one again.
 - `term.in {id, d}`: typed, base64. `term.size {id, cols, rows}`. `term.close {id}`.
+- `term.allow {on}`: the phone's own switch. On: the person there is asked once; off: it may no longer. `term.can` answers.
 - `term.ack {id, n}`: so many bytes of `term.out` were taken. With 256 KB on the way the program waits.
 
 A phone that goes away keeps its shells for 10 minutes.

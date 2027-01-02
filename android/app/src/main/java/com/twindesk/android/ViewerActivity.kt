@@ -304,6 +304,9 @@ private fun Viewer(core: Core, host: WebHost, picture: TdPicture?, started: Bool
                     BarButton(Ico.keyboard, tr("Keyboard"), keyboard) { broughtUp = false; keyboardAsked = !keyboard; s.keyboard(keyboardAsked); bar = true }
                     BarButton(Ico.keys, tr("Keys"), keysOn) { keysOn = !keysOn; core.store.setFlag("screen.keysBar", keysOn); bar = true }
                     if (padSetting) BarButton(Ico.gamepad, tr("Gamepad"), padOn) { padShown = !padOn; bar = !padShown }
+                    // The computer's sound here: both sides' switches (the Sound page's) go with it.
+                    val sound = core.sync.get("audio", "in")
+                    BarButton(Ico.audio, tr("Sound"), sound) { core.sync.set("audio", "in", !sound); bar = true }
                     BarButton(Ico.stats, tr("Statistics"), statsOn) { statsOn = !statsOn; core.store.setFlag("screen.stats", statsOn); bar = true }
                     BarButton(Ico.screenshot, tr("Screenshot")) { rail.screenshot(); bar = true }
                     BarButton(Ico.rotate, if (autoRotate) tr("Auto-rotate on") else tr("Auto-rotate off"), autoRotate) {

@@ -59,6 +59,8 @@ private:
   void start(const std::string &of, const std::string &id, int cols, int rows);
   void draw(One &x, const std::string &b);
   void drop(It x, const char *why);
+  void allow(const std::string &of, bool on);
+  void ask(const std::string &of);
   void can(const std::string &id);
 
   Clock &clock_;
