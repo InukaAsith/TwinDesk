@@ -11,7 +11,10 @@
 #include "png.h"
 #include <cmath>
 #include <cstring>
-#ifndef _WIN32
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#else
 #include <unistd.h>
 #endif
 
@@ -50,18 +53,44 @@ bool runs(const std::string &p) {
   return there(p) && !access(p.c_str(), X_OK);
 #endif
 }
+#ifdef _WIN32
+// What a program says, waited for. _wpopen would do, but without a console of ours it opens one on the screen.
+std::string said(std::wstring line) {
+  std::string out;
+  SECURITY_ATTRIBUTES mine{sizeof mine, nullptr, TRUE};
+  HANDLE from = nullptr, to = nullptr;
+  if (!CreatePipe(&from, &to, &mine, 0)) return out;
+  SetHandleInformation(from, HANDLE_FLAG_INHERIT, 0);
+  SIZE_T size = 0;
+  InitializeProcThreadAttributeList(nullptr, 1, 0, &size);
+  std::vector<char> room(size);
+  STARTUPINFOEXW si{};
+  si.StartupInfo.cb = sizeof si, si.StartupInfo.dwFlags = STARTF_USESTDHANDLES, si.StartupInfo.hStdOutput = to;
+  si.lpAttributeList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(room.data());
+  PROCESS_INFORMATION p{};
+  bool ok = InitializeProcThreadAttributeList(si.lpAttributeList, 1, 0, &size);
+  if (ok) {
+    ok = UpdateProcThreadAttribute(si.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, &to, sizeof to, nullptr, nullptr) &&
+      CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT, nullptr, nullptr, &si.StartupInfo, &p);
+    DeleteProcThreadAttributeList(si.lpAttributeList);
+  }
+  CloseHandle(to);
+  if (ok) {
+    char b[512];
+    for (DWORD n = 0; ReadFile(from, b, sizeof b, &n, nullptr) && n;) out.append(b, n);
+    WaitForSingleObject(p.hProcess, INFINITE);
+    CloseHandle(p.hThread), CloseHandle(p.hProcess);
+  }
+  CloseHandle(from);
+  return out;
+}
+#endif
 adb::Places places_(const fs::path &app) {
   adb::Places p;
   p.sys = kSys, p.env = env, p.home = env(kWin ? "USERPROFILE" : "HOME"), p.app = fs::weakly_canonical(app).u8string(), p.there = runs;
   p.version = [](const std::string &bin) -> std::string { // it waits, on a thread of its own
 #ifdef _WIN32
-    std::string out;
-    if (std::FILE *f = _wpopen((L"\"\"" + fs::u8path(bin).wstring() + L"\" version\"").c_str(), L"r")) {
-      char b[512];
-      while (const size_t n = std::fread(b, 1, sizeof b, f)) out.append(b, n);
-      _pclose(f);
-    }
-    return out;
+    return said(L"\"" + fs::u8path(bin).wstring() + L"\" version");
 #else
     return void(bin), "";
 #endif

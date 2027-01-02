@@ -234,9 +234,6 @@ int main(int argc, char **argv) {
         dispatch_resume(d);
         [asked addObject:d];
       }
-      dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-        if (gShell && gShell->windows.empty()) malloc_zone_pressure_relief(nullptr, 0); // what starting took
-      });
       [NSApp run];
       for (dispatch_source_t d in asked) dispatch_source_cancel(d);
       code = shell.code, again = shell.again;
