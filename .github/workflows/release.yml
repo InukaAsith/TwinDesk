@@ -1,8 +1,10 @@
 name: Release
 
-# A release in two steps, by hand (Actions › Release › Run workflow):
+# A release in three steps, by hand (Actions › Release › Run workflow):
 #   files      a draft with docs/release-<version>.md as its notes; every installer is built, tried over the last release's and put on it
-#   checksums  once they're all there: SHA256SUMS.txt. Then publish the draft on GitHub.
+#   checksums  once they're all there: SHA256SUMS.txt
+#   publish    the draft as it is, if its files are still those of the checksums; winget hears of it (a release published by a
+#              workflow starts no other by itself)
 on:
   workflow_dispatch:
     inputs:
@@ -15,9 +17,9 @@ on:
         required: false
         default: 'TwinDesk 4: fully native, with the lowest latency'
       step:
-        description: files first, checksums when every file is there
+        description: files first, checksums when every file is there, then publish
         type: choice
-        options: [files, checksums]
+        options: [files, checksums, publish]
         default: files
 
 permissions:
@@ -50,3 +52,11 @@ jobs:
           grep -oE "releases/download/$TAG/[^)\" ]+" "docs/release-$v.md" | sed 's|.*/||' | sort -u | grep -v SHA256SUMS > want
           cd files; for f in $(cat ../want); do [ -f "$f" ] || { echo "not there yet: $f"; bad=1; }; done; [ -z "$bad" ]
           sha256sum * > ../SHA256SUMS.txt; cat ../SHA256SUMS.txt; gh release upload "$TAG" ../SHA256SUMS.txt --clobber -R "$GITHUB_REPOSITORY"
+      - if: inputs.step == 'publish'
+        run: |
+          [ "$(gh release view "$TAG" --json isDraft -q .isDraft)" = true ] || { echo "$TAG is no draft"; exit 1; }
+          mkdir files; gh release download "$TAG" -D files; cd files
+          sha256sum --strict -c SHA256SUMS.txt
+          [ "$(ls | grep -vc SHA256SUMS)" = "$(wc -l < SHA256SUMS.txt)" ] || { echo "a file came after the checksums"; exit 1; }
+          cd ..; gh release edit "$TAG" --draft=false --latest
+          gh workflow run winget.yml --ref main -f tag="$TAG"
