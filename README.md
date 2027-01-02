@@ -123,7 +123,7 @@ Calls, texts, WhatsApp, notifications, photos, files, apps, camera and unlock. O
 <td width="50%" valign="top">
 
 ### 🪶 Native, and light
-C++ and Rust where Electron and Node.js used to be: **8.7× less memory** in the tray than TwinDesk 3.4, and the pointer crosses **85× sooner**. [What changed](#speed).
+C++ and Rust where Electron and Node.js used to be: **20 MB of memory** in the tray, 33× less than TwinDesk 3.4, and the pointer crosses **85× sooner**. [What changed](#speed).
 
 </td>
 </tr>
@@ -251,7 +251,7 @@ Electron and Node.js are gone.
 | **TdStream** | Screens, apps, a phone's picture | **16 ms** painted to seen, 1080p60 | Moonlight with Sunshine: 34 ms at best |
 | **TdV3** | Mouse, keyboard, trackpad | **1.5 ms** to the next computer | Barrier: 11 ms |
 | **tdfast2** | Files | **764 MB/s**, and 10,000 small files in 1.2 s | scp: 516 MB/s, rsync: 517 MB/s |
-| **The app** | All of it, in the tray | **8.7× less memory** (Linux) | TwinDesk 3.4 |
+| **The app** | All of it, in the tray | **20 MB**, 33× less memory | TwinDesk 3.4 |
 
 <sub>On a test bench: both ends on one computer, with the network between them made to behave like the one named. Real devices add their own screen and radio. [Everything about the measurements](docs/benchmarks.md).</sub>
 
