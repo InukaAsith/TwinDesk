@@ -209,9 +209,13 @@ async function sound(from, to, a, b) {
       host.op('hear', { m: { t: 'screen.field', n: 7 } });
       assert((await host.sent('screen.field')).text === true);
       // A line that breaks after it came up gets another try; twice in a minute, and it's WebRTC.
+      // (Breaks less than 3 s apart are one: several windows' lines go at once.)
+      let broke = 0;
       const breaking = async (next) => {
         await host.view('live', (v) => v.share.status === 'live');
         await guest.view('a picture', (v) => v.watch.state === 'on' && v.in && v.in.fps > 0);
+        await sleep(broke + 3200 - Date.now());
+        broke = Date.now();
         const id = host.said.filter((m) => m[0] === 'sent' && m[1].t === 'tds.offer').pop()[1].session;
         host.at = host.said.length;
         host.op('hear', { m: { t: 'tds.leave', session: id, why: 'the other side has gone' } });
