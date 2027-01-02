@@ -31,6 +31,13 @@ body[data-controls="side"] #panel { display: flex; }
 body[data-controls="side"] #stage { right: 44px; }
 #screen { max-width: 100%; max-height: 100%; outline: none; cursor: default; touch-action: none; }
 #status { position: absolute; color: var(--muted); text-align: center; padding: 0 24px; }
+/* What carries the picture, under what it waits for (the page is told when it's TdStream). */
+#by { position: absolute; bottom: 24px; left: 0; right: 0; color: #fff; opacity: .6; text-align: center; pointer-events: none; }
+#by[hidden], #stage:has(#status[hidden]) #by { display: none; }
+@media (max-height: 300px) { #by { display: none; } }
+#by small{display:block;font-size:10.5px;line-height:1.2;margin-bottom:3px;opacity:.8}
+#by b{display:flex;align-items:center;justify-content:center;gap:7px;direction:ltr;font-size:23px;line-height:1.2;font-weight:700;letter-spacing:-.03em}
+#by svg{width:24px;height:24px}
 body.drop #stage { outline: 3px solid #0a84ff; outline-offset: -3px; }
 body.sound #bar, body.sound #panel, body.netsound #bar, body.netsound #panel { display: none !important; }
 #bar { justify-content: flex-start; }

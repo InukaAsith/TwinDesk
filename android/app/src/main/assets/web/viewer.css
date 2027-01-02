@@ -19,6 +19,13 @@ html.under, .under body { background: transparent; }
 }
 #overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; color: #9a9fa8; font: 17px/1.45 system-ui, sans-serif; pointer-events: none; }
 #overlay.hidden { display: none; }
+/* What will carry the picture, while there is none (viewer.js setOverlay). */
+#by { position: fixed; bottom: calc(28px + env(safe-area-inset-bottom)); left: 0; right: 0; color: #fff; opacity: .6; text-align: center; font-family: system-ui, sans-serif; pointer-events: none; }
+#by[hidden] { display: none; }
+@media (max-height: 260px) { #by { display: none; } }
+#by small{display:block;font-size:10.5px;line-height:1.2;margin-bottom:3px;opacity:.8}
+#by b{display:flex;align-items:center;justify-content:center;gap:7px;direction:ltr;font-size:23px;line-height:1.2;font-weight:700;letter-spacing:-.03em}
+#by svg{width:24px;height:24px}
 /* The soft keyboard types into this (off screen); what is typed goes to the Mac as keys. */
 #kbd { position: fixed; left: -1000px; top: 0; width: 10px; height: 10px; opacity: 0; }
 /* The keys a phone's keyboard lacks (the top bar's Keys), over the soft keyboard. Slides sideways. */
