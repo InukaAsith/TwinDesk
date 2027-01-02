@@ -3,13 +3,14 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["zh-TW"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Fully native C++. New engine, new protocols. No Electron, no Node.js.": "完全原生的 C++。全新引擎，全新協定。沒有 Electron，沒有 Node.js。",
+  "lower latency": "延遲更低",
+  "less memory": "記憶體更少",
+  "smaller download": "下載更小",
+  "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).": "與 TwinDesk 3.4 相比。延遲：指標到達下一個螢幕，邊緣阻力關閉。記憶體：在系統匣中，Linux (RSS)。",
+  "Encrypted UDP transport with forward error correction and no frame queue.": "加密的 UDP 傳輸，具前向錯誤更正，沒有畫格佇列。",
   "Meet TwinDesk 4": "認識 TwinDesk 4",
-  "Fully native, in C++. No Electron, no Node.js.": "完全原生，使用 C++。沒有 Electron，沒有 Node.js。",
-  "smaller to download. On Windows it’s {now} MB, it was {was}.": "下載量減少。Windows 版為 {now} MB，之前是 {was} MB。",
-  "With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.": "沒有邊緣阻力時，指標 {now} 毫秒即可到達下一個螢幕。3.4 需要 {was} 毫秒。",
-  "Pictures never wait in line. You always see the newest one.": "畫面從不排隊，您看到的始終是最新的一格。",
   "Powered by": "技術支援",
-  "Up to 100 times faster than TwinDesk 3.4": "最高比 TwinDesk 3.4 快 100 倍",
   "The fastest screen sharing and remote desktop.": "最快的螢幕分享和遠端桌面。",
   "The fastest KVM": "最快的 KVM",
   "Flick from this computer": "從這台電腦使用 Flick",

@@ -3,13 +3,14 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["fa"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Fully native C++. New engine, new protocols. No Electron, no Node.js.": "C++ کاملاً بومی. موتور جدید، پروتکل‌های جدید. بدون Electron و بدون Node.js.",
+  "lower latency": "تأخیر کمتر",
+  "less memory": "حافظهٔ کمتر",
+  "smaller download": "دانلود کوچک‌تر",
+  "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).": "در مقایسه با TwinDesk 3.4. تأخیر: رسیدن نشانگر به صفحهٔ بعدی، بدون مقاومت لبه. حافظه: در سینی سیستم، Linux (RSS).",
+  "Encrypted UDP transport with forward error correction and no frame queue.": "انتقال UDP رمزگذاری‌شده با تصحیح خطا و بدون صف فریم.",
   "Meet TwinDesk 4": "با TwinDesk 4 آشنا شوید",
-  "Fully native, in C++. No Electron, no Node.js.": "کاملاً بومی، با C++. بدون Electron و بدون Node.js.",
-  "smaller to download. On Windows it’s {now} MB, it was {was}.": "دانلود کمتر. در Windows اکنون {now} مگابایت است، قبلاً {was} بود.",
-  "With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.": "بدون مقاومت لبه، نشانگر در {now} میلی‌ثانیه به صفحهٔ بعدی می‌رسد. در 3.4 این کار {was} میلی‌ثانیه طول می‌کشید.",
-  "Pictures never wait in line. You always see the newest one.": "تصویرها هرگز در صف نمی‌مانند. همیشه تازه‌ترین را می‌بینید.",
   "Powered by": "با قدرت",
-  "Up to 100 times faster than TwinDesk 3.4": "تا ۱۰۰ برابر سریع‌تر از TwinDesk 3.4",
   "The fastest screen sharing and remote desktop.": "سریع‌ترین اشتراک صفحه و دسکتاپ راه دور.",
   "The fastest KVM": "سریع‌ترین KVM",
   "Flick from this computer": "Flick از این رایانه",

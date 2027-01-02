@@ -3,13 +3,14 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["si"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Fully native C++. New engine, new protocols. No Electron, no Node.js.": "සම්පූර්ණ ස්වදේශික C++. නව එන්ජිම, නව ප්‍රොටෝකෝල. Electron නැත, Node.js නැත.",
+  "lower latency": "අඩු ප්‍රමාදය",
+  "less memory": "අඩු මතකය",
+  "smaller download": "කුඩා බාගැනීම",
+  "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).": "TwinDesk 3.4 හා සසඳා. ප්‍රමාදය: දර්ශකය ඊළඟ තිරයට, දාර ප්‍රතිරෝධය අක්‍රියයි. මතකය: තැටියේ (tray), Linux (RSS).",
+  "Encrypted UDP transport with forward error correction and no frame queue.": "දෝෂ නිවැරදි කිරීම සහිත, රාමු පෝලිමක් නැති සංකේතිත UDP ප්‍රවාහනය.",
   "Meet TwinDesk 4": "TwinDesk 4 හමුවන්න",
-  "Fully native, in C++. No Electron, no Node.js.": "සම්පූර්ණයෙන්ම ස්වදේශික, C++ වලින්. Electron නැත, Node.js නැත.",
-  "smaller to download. On Windows it’s {now} MB, it was {was}.": "අඩු බාගැනීමක්. Windows හි දැන් {now} MB, පෙර {was} විය.",
-  "With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.": "දාර ප්‍රතිරෝධය නැතිව, දර්ශකය {now} ms කින් ඊළඟ තිරයට ළඟා වේ. 3.4 හි එයට {was} ms ගත විය.",
-  "Pictures never wait in line. You always see the newest one.": "පින්තූර කිසිවිට පෝලිමේ නොසිටී. ඔබ සැමවිට අලුත්ම එක දකී.",
   "Powered by": "බලගන්වන්නේ",
-  "Up to 100 times faster than TwinDesk 3.4": "TwinDesk 3.4 ට වඩා 100 ගුණයක් දක්වා වේගවත්",
   "The fastest screen sharing and remote desktop.": "වේගවත්ම තිර බෙදාගැනීම සහ දුරස්ථ ඩෙස්ක්ටොප් එක.",
   "The fastest KVM": "වේගවත්ම KVM",
   "Flick from this computer": "මෙම පරිගණකයෙන් Flick",

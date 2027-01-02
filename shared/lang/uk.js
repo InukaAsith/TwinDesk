@@ -3,13 +3,14 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["uk"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Fully native C++. New engine, new protocols. No Electron, no Node.js.": "Повністю нативний C++. Новий рушій, нові протоколи. Без Electron і Node.js.",
+  "lower latency": "менша затримка",
+  "less memory": "менше пам’яті",
+  "smaller download": "менше завантаження",
+  "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).": "Порівняно з TwinDesk 3.4. Затримка: перехід вказівника на сусідній екран, без опору краю. Пам’ять: у треї, Linux (RSS).",
+  "Encrypted UDP transport with forward error correction and no frame queue.": "Шифрований транспорт UDP з корекцією помилок і без черги кадрів.",
   "Meet TwinDesk 4": "Зустрічайте TwinDesk 4",
-  "Fully native, in C++. No Electron, no Node.js.": "Повністю нативний, на C++. Без Electron і Node.js.",
-  "smaller to download. On Windows it’s {now} MB, it was {was}.": "менше завантаження. У Windows — {now} МБ, було {was}.",
-  "With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.": "Без опору краю вказівник переходить на сусідній екран за {now} мс. У 3.4 на це йшло {was} мс.",
-  "Pictures never wait in line. You always see the newest one.": "Кадри не стоять у черзі. Ви завжди бачите найновіший.",
   "Powered by": "Працює на",
-  "Up to 100 times faster than TwinDesk 3.4": "До 100 разів швидше, ніж TwinDesk 3.4",
   "The fastest screen sharing and remote desktop.": "Найшвидша трансляція екрана та віддалений робочий стіл.",
   "The fastest KVM": "Найшвидший KVM",
   "Flick from this computer": "Flick із цього комп’ютера",
