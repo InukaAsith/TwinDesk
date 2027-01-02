@@ -125,6 +125,7 @@ int main(int argc, char **argv) {
         else if (op == "appsShutdown") hub.appsShutdown();
         else if (op == "pluginSend") say(Json::List{"sent", hub.pluginSend(x.s(), y)});
         else if (op == "sync") say(Json::List{"sync"});
+        else if (op == "turn") loop.after(5, [&say] { say(Json::List{"turn"}); });
         else if (op == "roots") https::roots = x.s();
       });
       loop.post([&] { loop.stop(); });

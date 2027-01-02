@@ -60,7 +60,7 @@ if (process.argv[2] === 'js') { // ---- today's, as test/webhub.cpp ----
         b.emit = function (t, ...a) { if (t.startsWith('t:')) say('apps', a[0]); return e.call(this, t, ...a); };
       }
     },
-    appsSend: (x) => hub.appsBus.send(x), appsShutdown: () => hub.appsBus.shutdown(), pluginSend: (x, y) => say('sent', pn.send(x, y)), roots: () => {}, sync: () => say('sync'),
+    appsSend: (x) => hub.appsBus.send(x), appsShutdown: () => hub.appsBus.shutdown(), pluginSend: (x, y) => say('sent', pn.send(x, y)), roots: () => {}, sync: () => say('sync'), turn: () => setTimeout(() => say('turn'), 5), // what was put off to the next turn is done
   };
   require('readline').createInterface({ input: process.stdin }).on('line', (l) => { const [op, ...a] = JSON.parse(l); ops[op](...a); }).on('close', () => process.exit(0));
   return;
@@ -397,7 +397,7 @@ async function random(s, r) {
         if (m.t !== 'ping') did.push(m), s.say(n, m);
       } else if (q < 0.75) { const a = {}; for (const w of ['screen', 'sound', 'control', 'apps', 'clipOut', 'clipIn', 'notifs', 'files', 'camera', 'mic', 'share', 'extend', 'scrFull']) if (r() < 0.25) a[w] = r() < 0.7; for (const w of ['maxH', 'fps', 'mbps']) if (r() < 0.2) a[w] = pick([0, 30, 720, 12, 13]); did.push(a), s.op('allow', id(n), a); }
       else if (q < 0.9) { const o = pick([['text', id(n), text()], ['stopScreen', pick(['', id(n)])], ['status', pick(['live', 'off'])], ['captured', { t: 'rtc.ice', candidate: 'x' }], ['deck', bool()], ['apps'], ['appsSend', { t: 'papp.windows' }], ['notif', { id: pick(['1', '2']), app: pick(['a', 'b']), title: text(), body: text(), at: 5 }], ['rename', id(n), text()], ['recv', id(n), { t: 'cam.answer' }], ['flick', bool()], ['clear', id(n)], ['newCode'], ['media', { title: text() }], ['appsShutdown']]);
-        if (o[0] === 'deck') { if (s.deckOn === o[1]) continue; s.deckOn = o[1]; } did.push(o), s.op(...o); if (o[0] === 'deck') await s.there(), await s.there(); } // the pages hear of it a turn later: what's asked next may come with it or after it
+        if (o[0] === 'deck') { if (s.deckOn === o[1]) continue; s.deckOn = o[1]; } did.push(o), s.op(...o); if (o[0] === 'deck') await s.ask('turn'), await s.there(); } // the pages hear of it a turn later: what's asked next may come with it or after it
       else if (q < 0.96) { did.push('page again'); s.pages[n].ws.close(); await s.settle(); await s.hello(n, n, { secure: bool() }); s.pages[n].id = id(n) || s.pages[n].id; await s.settle(); }
       else { const p = pick(['clip', 'drop']), m = pick(['GET', 'POST']); did.push([p, m]), did.push(await s.get(`/api/${p}?t=${s.tokens[n]}`, { method: m, body: m === 'POST' ? text() : undefined })); }
     }
