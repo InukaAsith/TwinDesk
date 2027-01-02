@@ -20,9 +20,10 @@ run() {
   ps -o comm= -p "$(owner)"
 }
 quit() { pkill -TERM -f "$app/Contents/MacOS/TwinDesk" || true; for k in $(seq 20); do pgrep -f "$app/" >/dev/null || return 0; sleep 1; done; pkill -KILL -f "$app/" || true; sleep 1; }
-id() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["id"])' "$data/device.json"; }
+# Who it is to the others: its id in the settings, and its certificate
+id() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["macId"])' "$data/settings.json" && shasum -a 256 < "$data/identity/cert.pem"; }
 requirement() { codesign -dr - "$app" 2>/dev/null | grep designated; }
-put "$old"; echo "the old one: $(run)"; was=$(id); req=$(requirement); [ -n "$was" ] || fail "it kept no device id"; quit
+put "$old"; echo "the old one: $(run)"; was=$(id) || fail "no id or certificate of it: $(ls -R "$data" | head -40)"; req=$(requirement); [ -n "$was" ] || fail "it kept no device id"; quit
 put "$new"; [ "$(defaults read "$app/Contents/Info" CFBundleShortVersionString)" = "$version" ] || fail "another version"
 [ ! -e "$app/Contents/Frameworks/Electron Framework.framework" ] || fail "Electron is still there"
 if [ "$(requirement)" != "$req" ]; then [ -n "$SAME" ] && fail "signed as another app: $req / $(requirement)"; echo "note: another certificate (a run without TwinDesk's own)"; fi
