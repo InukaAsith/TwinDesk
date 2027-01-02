@@ -3,6 +3,9 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["pt-BR"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Use the edges of this computer’s trackpad as sliders": "Usar as bordas do trackpad deste computador como controles deslizantes",
+  "No trackpad found": "Nenhum trackpad encontrado",
+  "TwinDesk can’t read the touchpad yet. Allow mouse and keyboard access in Settings.": "O TwinDesk ainda não consegue ler o touchpad. Permita o acesso ao mouse e ao teclado nas Configurações.",
   "screen to screen": "de tela a tela",
   "lower latency than the leading alternative": "menos latência que a principal alternativa",
   "1080p at 60 fps, measured on a stable test network.": "1080p a 60 fps, medido em uma rede de teste estável.",

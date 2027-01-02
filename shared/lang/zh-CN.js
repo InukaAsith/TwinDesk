@@ -3,6 +3,9 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["zh-CN"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Use the edges of this computer’s trackpad as sliders": "将这台电脑的触控板边缘用作滑块",
+  "No trackpad found": "未找到触控板",
+  "TwinDesk can’t read the touchpad yet. Allow mouse and keyboard access in Settings.": "TwinDesk 还无法读取触控板。请在设置中允许访问鼠标和键盘。",
   "screen to screen": "屏幕到屏幕",
   "lower latency than the leading alternative": "延迟低于领先的同类方案",
   "1080p at 60 fps, measured on a stable test network.": "1080p 60 fps，在稳定的测试网络中测得。",

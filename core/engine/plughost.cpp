@@ -26,7 +26,7 @@ bool asksFirst(const Json &m, const std::string &c) {
 bool phoneLike(const std::string &os) { return os == "android" || os == "ios" || os == "web"; }
 bool usesApp(const Json &m) { // some of what plugnode/host.inc gives
   for (const char *k : {"needs", "wants"}) for (const Json &c : m[k].list())
-    for (const char *x : {"actions", "events", "phone", "control", "computer", "confirm", "shortcuts", "window", "phonewindow", "crossing", "flick", "screen", "input"}) if (c.is(x)) return true;
+    for (const char *x : {"actions", "events", "phone", "control", "computer", "confirm", "shortcuts", "window", "phonewindow", "crossing", "flick", "screen", "input", "trackpad"}) if (c.is(x)) return true;
   return false;
 }
 
