@@ -960,6 +960,8 @@
   "Not recording": "Kaydetmiyor",
   "OBS is off": "OBS kapalı",
   "Paused": "Duraklatıldı",
+  "Something else on this phone is using the microphone.": "Bu telefonda başka bir şey mikrofonu kullanıyor.",
+  "Allow TwinDesk to use the microphone in this phone’s settings.": "Bu telefonun ayarlarından TwinDesk’in mikrofonu kullanmasına izin verin.",
   "Recording": "Kaydediliyor",
   "Showing": "Gösteriliyor",
   "1 day": "1 gün",

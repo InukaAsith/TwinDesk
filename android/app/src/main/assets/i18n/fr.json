@@ -960,6 +960,8 @@
   "Not recording": "Pas d’enregistrement",
   "OBS is off": "OBS est arrêté",
   "Paused": "En pause",
+  "Something else on this phone is using the microphone.": "Autre chose sur ce téléphone utilise le micro.",
+  "Allow TwinDesk to use the microphone in this phone’s settings.": "Autorisez TwinDesk à utiliser le micro dans les réglages de ce téléphone.",
   "Recording": "Enregistrement",
   "Showing": "À l’écran",
   "1 day": "1 jour",

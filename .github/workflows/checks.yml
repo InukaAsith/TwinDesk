@@ -706,7 +706,7 @@ jobs:
         run: |
           core/screen/android/build-rust.sh
           (core/screen/test/run.sh both) & a=$!
-          (cd android && ./gradlew --no-daemon -q -Ppreview assembleFullDebug assembleFullDebugAndroidTest) & b=$!
+          (cd android && ./gradlew --no-daemon -q -Ppreview assembleFullDebug assembleFullDebugAndroidTest testFullDebugUnitTest --tests '*PageSoundTest' --tests '*PluginPagesTest') & b=$!
           (yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator platform-tools "system-images;android-34;google_apis;x86_64" >/dev/null) & c=$!
           for id in $a $b $c; do wait $id || exit 1; done
           ls -la android/app/build/outputs/apk/full/debug/

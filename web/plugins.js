@@ -72,7 +72,7 @@
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) back(); });
 
   const can = (p) => (p.uses || []).filter((u) => ({ clipboard: !!navigator.clipboard, share: !!navigator.share, open: true, notify: true, motion: isSecureContext && typeof DeviceMotionEvent === 'function' && !DeviceMotionEvent.requestPermission && kit.mobile })[u]);
-  const NEEDS = { '@copy': 'clipboard', '@paste': 'clipboard', '@share': 'share', '@open': 'open', '@voice': 'voice', '@motion': 'motion' };
+  const NEEDS = { '@copy': 'clipboard', '@paste': 'clipboard', '@share': 'share', '@open': 'open', '@voice': 'voice', '@motion': 'motion', '@record': 'record', '@stopRecord': 'record' };
   const post = (o, i, e, v, ...more) => { if (open === o) o.f.contentWindow.postMessage({ td: [i, e, v, ...more] }, '*'); };
 
   addEventListener('message', (e) => {

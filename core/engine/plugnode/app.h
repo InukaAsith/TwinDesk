@@ -2519,7 +2519,7 @@ const CAPS = {
   exec: { label: 'Run programs on this computer', listed: true },
 };
 const PLATFORMS = ['mac', 'win', 'linux'];
-const PHONE_USES = ['notify', 'voice', 'motion', 'clipboard', 'share', 'open'];
+const PHONE_USES = ['notify', 'voice', 'record', 'motion', 'clipboard', 'share', 'open'];
 const T = { HI: 'plugin.hi', MSG: 'plugin', PHONE: 'plugin.ph' };
 const MAX_MSG = 256 * 1024; // a plugin message's JSON
 const ID = /^[a-z][a-z0-9-]{1,39}$/;
@@ -2711,9 +2711,9 @@ function fit(m, system, version) {
   if (m.twindesk && !satisfies(version, m.twindesk)) return { ok: false, why: from(m.twindesk) && !satisfies(version, `>=${from(m.twindesk)}`) ? `Requires TwinDesk ${from(m.twindesk)} or later` : 'Not made for this version of TwinDesk' };
   return { ok: true, why: '' };
 }
-function value(d, v) {
 )js"},
-    {"plugin-model", R"js(  if (d.type === 'bool') return typeof v === 'boolean' ? v : d.default;
+    {"plugin-model", R"js(function value(d, v) {
+  if (d.type === 'bool') return typeof v === 'boolean' ? v : d.default;
   if (d.type === 'text') return typeof v === 'string' ? v.slice(0, d.max) : d.default;
   if (d.type === 'number') return v !== '' && v !== null && Number.isFinite(Number(v)) ? Math.min(d.max, Math.max(d.min, Number(v))) : d.default;
   if (d.type === 'color') return colorOf(d.options, v) || d.default;

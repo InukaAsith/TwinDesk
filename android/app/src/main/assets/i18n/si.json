@@ -960,6 +960,8 @@
   "Not recording": "පටිගත නොකරයි",
   "OBS is off": "OBS ක්‍රියාවිරහිතයි",
   "Paused": "විරාමයි",
+  "Something else on this phone is using the microphone.": "මෙම දුරකථනයේ වෙනත් දෙයක් මයික්‍රෆෝනය භාවිත කරයි.",
+  "Allow TwinDesk to use the microphone in this phone’s settings.": "මෙම දුරකථනයේ සැකසීම් තුළ TwinDesk හට මයික්‍රෆෝනය භාවිත කිරීමට ඉඩ දෙන්න.",
   "Recording": "පටිගත කරමින්",
   "Showing": "පෙන්වමින්",
   "1 day": "දින 1",

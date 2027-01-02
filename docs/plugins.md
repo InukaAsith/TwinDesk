@@ -302,9 +302,28 @@ lists it; `TwinDesk.phone.can(name)` says whether it is there. All of it works o
 | `share({title, text})` | the phone's share sheet | `share` |
 | `open(url)` | an https address, in the browser | `open` |
 | `voice()` | one sentence, spoken; `''` if nothing was. Android only: the iPhone's keyboard has dictation | `voice` |
+| `record(fn)` `stopRecord()` | the microphone, below. Android only | `record` |
 | `motion(fn)` | `fn({rot, up, dt})` up to 80 times a second: the turn in radians since the last one, and which way is up, by the phone's x, y and z. null: no gyroscope. Returns a function that ends it | `motion` |
 
 A picture or a photo: `<input type="file" accept="image/*">`.
+
+**Recording.** With `"record"` in `phone.uses`, since TwinDesk 4. Ask `TwinDesk.phone.can('record')` first: false on an iPhone, in TwinDesk Web and in an
+earlier TwinDesk. `record(fn)` starts only after a tap in the page, and the first time Android asks the person. It gives `{audio, type}` once
+`stopRecord()` is called or 45 seconds are over: base64 of an .m4a (AAC), `'audio/mp4'`, 240000 characters at most, so it fits in one
+`TwinDesk.call`. `fn`, when there is one, gets what there is so far about every 2 seconds, as `'audio/aac'`.
+
+```js
+talk.onclick = async () => {
+  if (talking) return TwinDesk.phone.stopRecord();
+  talking = true;
+  try { const { audio, type } = await TwinDesk.phone.record(); await TwinDesk.call('heard', { audio, type }); }
+  catch (e) { say.textContent = e.message; }   // not allowed, or a call has the microphone: a sentence to show
+  talking = false;
+};
+```
+
+TwinDesk shows over the page that it's recording; a tap there ends it too. Closing the page, leaving the app or losing the computer throws the
+recording away. Nothing is kept on the phone or the computer. What was said may have been misheard: show it, and let a person start what it asks for.
 
 TwinDesk Web has no `voice` and doesn't open without the computer (no `keep` or `away`). The rest is there when the browser has it, so ask
 `TwinDesk.phone.can(name)`.

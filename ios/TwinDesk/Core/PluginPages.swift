@@ -21,7 +21,7 @@ final class PluginPages: Feature {
 
     static let t = "plugin.ph"
     private static let most = 8 * 1024 * 1024
-    // shared/plugin-model.js PHONE_USES, less 'voice': the keyboard here has dictation of its own.
+    // shared/plugin-model.js PHONE_USES, less 'voice' (the keyboard here has dictation of its own) and 'record' (Android's only).
     static let uses: Set<String> = ["notify", "motion", "clipboard", "share", "open"]
 
     static func matches(_ s: String, _ re: String) -> Bool { s.range(of: "^(?:\(re))$", options: .regularExpression) != nil && !s.contains("\n") }
