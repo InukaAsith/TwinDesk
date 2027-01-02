@@ -325,15 +325,22 @@
   const h = (title) => el('h1', { text: t(title) });
   const say = (s, v, cls) => el('p', cls ? { class: cls, text: t(s, v) } : { text: t(s, v) });
   const go4 = (...b) => el('div', { class: 'go' }, b);
-  const scene = (name) => (window.FeatureArt ? FeatureArt.picture(name, { color: '#64b5ff,#0a5bd8' }) : null);
+  // TdStream's sign, large: glass behind, and the play button in front of it.
+  const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="tw-p1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cc4ff"/><stop offset="1" stop-color="#0a5bd8"/></linearGradient>'
+    + '<linearGradient id="tw-p2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#c3dcff"/></linearGradient></defs>'
+    + '<g stroke-width="3" stroke-linejoin="round"><path d="M3.500 4.500v15L15 12z" fill="url(#tw-p1)" stroke="url(#tw-p1)"/><path d="M9.500 5.500v13L20.500 12z" fill="url(#tw-p2)" stroke="url(#tw-p2)" opacity=".94"/></g></svg>';
 
   // Native. The 100: the pointer's way over an edge. 3.4 waited KVM_EDGE_DWELL_MS, 150 ms; 4 takes 1 to 2 (docs/protocol.md, tdv3)
   // where the edge has no resistance, which is a new install's. Someone who keeps the old 120 px has about 30.
+  // The 100 MB: TwinDesk-Setup 3.6.5 has 127.5, 4.0.0's first one 28.0 (Linux' package: 97.8 and 20.2).
   function native(step, next) {
-    page(step, [h('TwinDesk 4 is fully native'), say('Rewritten in C++ and Rust. No Electron, no Node.js.'),
-      el('b', { class: 'n100', text: '100×', 'data-literal': '' }), say('Up to 100 times faster than TwinDesk 3.4', null, 'on'),
-      say('With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.', { now: '1\u2060–\u20602', was: 150 }, 'fine'),
-      go4(next())], scene('cursor'));
+    const sum = (n, ...words) => el('div', {}, [el('b', { text: n, 'data-literal': '' }), ...words]);
+    page(step, [h('Meet TwinDesk 4'), say('Fully native, in C++ and Rust. No Electron, no Node.js.', null, 'on'),
+      el('div', { class: 'sums' }, [
+        sum('100×', say('Up to 100 times faster than TwinDesk 3.4'),
+          say('With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.', { now: '1\u2060–\u20602', was: 150 }, 'fine')),
+        sum('100 MB', say('smaller to download. On Windows it’s {now} MB, it was {was}.', { now: 28, was: 128 }))]),
+      go4(next())], el('div', { class: 'logo4' }, [el('img', { src: HERE + 'logo-own.webp', alt: '' }), el('b', { text: '4', 'data-literal': '' })]));
   }
 
   // TdStream. No other product and no times here: what docs/tdstream.md has is from one computer and a simulated network.
@@ -344,7 +351,7 @@
       return el('div', {}, [i, el('b', { text: name, 'data-literal': '' }), el('span', { text: t(line) })]);
     };
     page(step, [el('h1', { class: 'td-name', html: UI.tdMark(44) + '<span data-literal>TdStream</span>' }), say('The fastest screen sharing and remote desktop.', null, 'on'),
-      say('Pictures never wait in line. You always see the newest one.'), go4(next())], scene('view'),
+      say('Pictures never wait in line. You always see the newest one.'), go4(next())], el('div', { class: 'play', html: PLAY }),
     el('div', { class: 'parts' }, [part('cursor', 'TdV3', 'The fastest KVM'), part('doc', 'tdfast2', 'Faster file transfers')]));
   }
 

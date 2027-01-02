@@ -3,11 +3,12 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["tr"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Meet TwinDesk 4": "TwinDesk 4 ile tanışın",
+  "Fully native, in C++ and Rust. No Electron, no Node.js.": "C++ ve Rust ile tamamen yerel. Electron yok, Node.js yok.",
+  "smaller to download. On Windows it’s {now} MB, it was {was}.": "daha küçük indirme. Windows’ta {now} MB, önceden {was} MB’tı.",
   "With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.": "Kenar direnci olmadan imleç sonraki ekrana {now} ms’de ulaşır. 3.4’te {was} ms sürüyordu.",
   "Pictures never wait in line. You always see the newest one.": "Görüntüler asla sırada beklemez. Her zaman en yenisini görürsünüz.",
   "Powered by": "Altyapı",
-  "TwinDesk 4 is fully native": "TwinDesk 4 tamamen yerel",
-  "Rewritten in C++ and Rust. No Electron, no Node.js.": "C++ ve Rust ile yeniden yazıldı. Electron yok, Node.js yok.",
   "Up to 100 times faster than TwinDesk 3.4": "TwinDesk 3.4’ten 100 kata kadar daha hızlı",
   "The fastest screen sharing and remote desktop.": "En hızlı ekran paylaşımı ve uzak masaüstü.",
   "The fastest KVM": "En hızlı KVM",

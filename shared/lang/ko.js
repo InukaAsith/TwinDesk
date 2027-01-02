@@ -3,11 +3,12 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["ko"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "Meet TwinDesk 4": "TwinDesk 4를 만나보세요",
+  "Fully native, in C++ and Rust. No Electron, no Node.js.": "C++와 Rust로 만든 완전한 네이티브. Electron도 Node.js도 없습니다.",
+  "smaller to download. On Windows it’s {now} MB, it was {was}.": "더 작은 다운로드. Windows에서 {now}MB, 이전에는 {was}MB였습니다.",
   "With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.": "가장자리 저항이 없으면 포인터가 {now}ms 만에 다음 화면에 도달합니다. 3.4에서는 {was}ms가 걸렸습니다.",
   "Pictures never wait in line. You always see the newest one.": "화면은 줄을 서지 않습니다. 항상 가장 최신 화면이 보입니다.",
   "Powered by": "제공 기술",
-  "TwinDesk 4 is fully native": "TwinDesk 4는 완전한 네이티브 앱입니다",
-  "Rewritten in C++ and Rust. No Electron, no Node.js.": "C++와 Rust로 다시 작성했습니다. Electron도 Node.js도 없습니다.",
   "Up to 100 times faster than TwinDesk 3.4": "TwinDesk 3.4보다 최대 100배 빠름",
   "The fastest screen sharing and remote desktop.": "가장 빠른 화면 공유와 원격 데스크톱.",
   "The fastest KVM": "가장 빠른 KVM",
