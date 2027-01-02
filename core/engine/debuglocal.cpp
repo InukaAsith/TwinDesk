@@ -37,11 +37,8 @@ std::string join(const std::vector<std::string> &l, const char *by, size_t from 
   for (size_t k = from; k < l.size(); k++) o += (k > from ? by : "") + l[k];
   return o;
 }
-std::string tail(std::string s) { // trimEnd()
-  const std::string t = js::trim(s);
-  const size_t at = t.empty() ? std::string::npos : s.rfind(t);
-  return at == std::string::npos ? "" : s.substr(0, at + t.size());
-}
+// trimEnd(). Not by looking for the trimmed text in the whole one: the Mac's rfind takes minutes over some outputs.
+std::string tail(const std::string &s) { return js::trim("x" + s).substr(1); }
 template <class F> void lines(std::string_view s, F fn) { // split('\n')
   for (size_t k = 0;;) {
     const size_t end = s.find('\n', k);
