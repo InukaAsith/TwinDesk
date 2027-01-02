@@ -161,12 +161,14 @@ UI.tab({
     };
     const vdCard = UI.card(t('Virtual displays'), [vdList]);
     const screenCard = UI.card(t('Screen'), [UI.row(t('Mode'), '', [mode]), monitorRow, extendRow, customRow]); // the map's main card is the same, so hidden with the map
+    const web = UI.webShare && UI.webShare.card(), tail = UI.webShare && UI.webShare.tailscale(); // in a browser, one QR code
     body.append(
       missing,
       UI.groupedSections([
-        { id: 'screens', title: t('Screens'), cards: [...(shareMap ? [shareMap.el] : []), screens, screenCard, vdCard] },
+        { id: 'screens', title: t('Screens'), cards: [web && web.el, ...(shareMap ? [shareMap.el] : []), screens, screenCard, vdCard] },
         { id: 'quality', title: t('Quality'), cards: [UI.card(t('Quality'), [UI.row(t('Resolution'), t('Limits video height, preserving aspect ratio. Full size sends the original pixels.'), [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, wayRow, codecRow, captureRow], { cls: 'keep-on' })] },
         { id: 'sound', title: t('Sound and control'), cards: [UI.card(t('Sound and control'), [UI.row(t('Include sound'), '', [sound]), inputRow], { cls: 'keep-on' }), UI.card(t('Remote'), [remoteRow, stopOnDropRow], { cls: 'keep-on' }), UI.padShortcut && UI.padShortcut()] },
+        ...(tail ? [{ id: 'tailscale', title: t('Tailscale'), cards: tail.cards }] : []),
         { id: 'stats', title: t('Statistics'), cards: [UI.untitled(details)] },
         // The display driver last: installed once, rarely touched.
         { id: 'driver', title: t('Display driver'), cards: [UI.card('', [driver, note], { cls: 'keep-on' })] },
@@ -174,6 +176,8 @@ UI.tab({
     );
 
     return (s) => {
+      if (web) web.update(s);
+      if (tail) tail.update(s);
       const p = s.pcScreen;
       const v = p.vdd;
       const connected = s.link.state === 'connected';

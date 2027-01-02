@@ -1,7 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The connected phone's wireless debugging (Mac, PC and Linux), on the Connection page: its state,
-// the steps to turn it on, pairing with the phone's code (typed here or in TwinDesk's notification
-// there) or its QR code, and the full app over the standard one. Was on the Phone page.
+// The connected phone's wireless debugging (Mac, PC and Linux), on the Connection page: its state, Set Up (the popup in
+// shared/ui-android.js), Manage Apps (shared/ui-sysapps.js), adb's shell, and the full app over the standard one.
 // UI.adbCard() → {el, update(state)}; the card hides itself without a connected Android phone.
 'use strict';
 
@@ -23,7 +22,7 @@ UI.adbMessage = (message, device) => {
 // its steps (shared/ui-android.js). Once it's on the card goes; while it's being looked for, it stays as it was.
 UI.adbOffCard = () => {
   const t = (s) => (window.I18n ? window.I18n.t(s) : s);
-  const set = UI.button(t('Set Up'), () => { if (UI.android) UI.android.connect('adb'); else { UI.api.phoneRetry(); UI.go('connection'); } }, 'small primary');
+  const set = UI.button(t('Set Up'), () => UI.adbSetup(), 'small primary');
   const row = UI.row(t('Wireless debugging is off'), '', [set]);
   const card = UI.card(t('Wireless debugging'), [row]);
   card.hidden = true;
@@ -40,6 +39,9 @@ UI.adbOffCard = () => {
   };
 };
 
+// Setting it up is one popup, wherever it's asked from (shared/ui-android.js).
+UI.adbSetup = () => { if (UI.android) UI.android.connect('adb'); else UI.api.phoneRetry(); };
+
 UI.adbCard = () => {
   const { el, api } = UI;
   const t = (text, vars) => window.I18n ? window.I18n.t(text, vars) : text.replace(/\{(\w+)\}/g, (m, k) => vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m);
@@ -50,26 +52,8 @@ UI.adbCard = () => {
   };
   const pill = el('span', { class: 'pill muted' });
   const retry = UI.button(t('Try Again'), () => api.phoneRetry(), 'small');
-  const row = UI.row(t('Wireless debugging'), '', [pill, retry], { literal: true });
-  let howOpen = false;
-  const howBtn = UI.button(t('Show steps'), () => { howOpen = !howOpen; UI.state && update(UI.state); }, 'small');
-  row.querySelector('.controls').prepend(howBtn);
-  const how = el('ol', { class: 'how-steps' }, [
-    t('On the phone, open Settings › About phone and tap Build number seven times.'),
-    t('Open Settings › Developer options and turn on USB debugging.'),
-    t('Turn on Wireless debugging on the same page. The phone needs a Wi-Fi network.'),
-    t('Tap Pair device with pairing code and enter the code below, or tap Pair device with QR code and scan the QR code here.'),
-    t('After the first pairing, TwinDesk turns wireless debugging on by itself.'),
-  ].map((t) => el('li', { text: t })));
-
-  const code = el('input', { type: 'text', placeholder: '123456', maxLength: 7, inputMode: 'numeric', autocomplete: 'off', spellcheck: false, attrs: { 'aria-label': t('Pairing code') } });
-  const where = el('input', { type: 'text', placeholder: t('Address:port (optional)'), autocomplete: 'off', spellcheck: false, attrs: { 'aria-label': t('Pairing address') } });
-  const pairBtn = UI.button(t('Pair'), () => api.phonePair({ code: code.value.replace(/\D/g, ''), where: where.value }), 'small primary'); // "123 456", "123-456" too
-  code.onkeydown = where.onkeydown = (e) => { if (e.key === 'Enter') pairBtn.click(); };
-  const pairRow = UI.row(t('Pairing code'), t('From the phone’s Pair device with pairing code, or type it in TwinDesk’s notification there'), [code, where, pairBtn]);
-
-  // Android's own Pair device with QR code (shared/adbqr.js): only where this computer can do it.
-  const qr = UI.adbQr ? UI.adbQr() : null;
+  const setup = UI.button(t('Set Up'), UI.adbSetup, 'small primary');
+  const row = UI.row(t('Wireless debugging'), '', [pill, retry, setup], { literal: true });
 
   // Off: ADB only while something uses it (shared/adbrest.js, #760).
   const holdSw = UI.switch((v) => api.setPhone({ adbHold: v }), { label: t('Keep ADB connected') });
@@ -77,46 +61,13 @@ UI.adbCard = () => {
 
   const fullBtn = UI.button(t('Install'), () => api.phoneInstallFull(), 'small primary');
   const fullRow = UI.row(t('Notifications from the phone'), '', [fullBtn], { literal: true });
-  const steps = UI.note('info', '');
-  // The phone's preinstalled apps (shared/sysapps.js): listed by package name, Remove and Restore.
-  let sysOpen = false;
-  let sysApps = [];
-  const sysBtn = UI.button(t('Show'), () => { sysOpen = !sysOpen; paintSys(); if (sysOpen) loadSys(); }, 'small');
-  const sysRow = UI.row(t('Preinstalled apps'), t('Remove the apps the phone came with, or bring them back. Their data stays'), [sysBtn]);
-  const sysFind = el('input', { type: 'search', class: 'hub-input', placeholder: t('Search apps'), spellcheck: false, autocomplete: 'off', attrs: { 'aria-label': t('Search apps') } });
-  const sysNote = el('div', { class: 'hint', attrs: { 'data-literal': '' } });
-  const sysList = el('div', { class: 'sysapps-list' });
-  const sysBox = el('div', { class: 'sysapps', hidden: true }, [sysFind, sysNote, sysList]);
-  sysFind.oninput = () => paintSys();
-  async function loadSys() {
-    sysNote.textContent = t('Asking the phone…');
-    const r = api.sysApps ? await api.sysApps({ a: 'list' }).catch((e) => ({ ok: false, error: String(e && e.message) })) : { ok: false };
-    sysApps = r && r.ok ? r.apps : [];
-    sysNote.textContent = r && r.ok ? '' : String((r && r.error) || t('The phone didn’t answer'));
-    paintSys();
-  }
-  async function actSys(app, a) {
-    if (a === 'remove' && !window.confirm(t('Remove {app} from the phone? Restore brings it back.', { app: app.pkg }))) return;
-    sysNote.textContent = '';
-    const r = await api.sysApps({ a, pkg: app.pkg }).catch((e) => ({ ok: false, error: String(e && e.message) }));
-    if (!r || !r.ok) sysNote.textContent = t('{app}: {error}', { app: app.pkg, error: String((r && r.error) || '') });
-    await loadSys();
-  }
-  function paintSys() {
-    sysBtn.textContent = sysOpen ? t('Hide') : t('Show');
-    sysBox.hidden = !sysOpen;
-    if (!sysOpen) return;
-    const q = sysFind.value.trim().toLowerCase();
-    const STATE = { on: t('On'), off: t('Off'), removed: t('Removed') };
-    const rows = sysApps.filter((a) => !q || a.pkg.toLowerCase().includes(q)).slice(0, 300).map((a) => {
-      const b = a.state === 'removed' ? UI.button(t('Restore'), () => actSys(a, 'restore'), 'small')
-        : UI.button(t('Remove'), () => actSys(a, 'remove'), 'small danger');
-      if (a.keep && a.state !== 'removed') b.disabled = true;
-      return UI.row(a.pkg, STATE[a.state] || '', [b], { literal: true });
-    });
-    sysList.replaceChildren(...rows);
-  }
-  const card = UI.card(t('Wireless debugging'), [row, how, pairRow].concat(qr ? [qr.el] : [], [steps, holdRow, fullRow, sysRow, sysBox]));
+  // The apps it came with, in a popup of their own (shared/ui-sysapps.js), and adb's shell in this computer's terminal app.
+  const appsRow = UI.row(t('Preinstalled apps'), t('Back up, remove or bring back the apps the phone came with.'), [UI.button(t('Manage Apps'), () => UI.sysApps.open(), 'small')]);
+  const shellRow = UI.row(t('ADB terminal'), t('The phone’s shell, in this computer’s terminal app.'), [UI.button(t('Open ADB Terminal'), async () => {
+    const r = await api.sysApps({ a: 'shell' }).catch((e) => ({ ok: false, error: String((e && e.message) || e) }));
+    shellRow.setHint(r && r.ok ? t('The phone’s shell, in this computer’s terminal app.') : t((r && r.error) || 'The phone didn’t answer'));
+  }, 'small')]);
+  const card = UI.card(t('Wireless debugging'), [row, appsRow, shellRow, holdRow, fullRow]);
 
   function update(s) {
     const ph = s.phone || {};
@@ -129,29 +80,16 @@ UI.adbCard = () => {
     const [cls, label] = STATES[br.state] || STATES.off;
     pill.className = 'pill ' + (ready && br.inputBlocked ? 'bad' : cls);
     pill.textContent = ready && br.inputBlocked ? t('Touch blocked') : label;
-    retry.hidden = ready;
-    retry.textContent = br.state === 'idle' ? t('Set Up') : t('Try Again');
+    setup.hidden = ready || br.state === 'missing';
+    retry.hidden = !['error', 'missing'].includes(br.state);
     row.setHint(off ? (/direct Wi-Fi/.test(br.message) ? t(br.message) : t('Off on the phone. Mirroring and ADB control need it; Accessibility control doesn’t.'))
       : ready && br.inputBlocked ? t('The screen works, but this Xiaomi blocks input. On the phone: Developer options › USB debugging (Security settings).')
         : ready ? t('Screen, apps, touch and keyboard, and the clipboard in the background')
           : br.state === 'idle' ? t('Not needed now: the mouse and keyboard, the screen and the sound are set to Limited. Set it up for Full (ADB), phone apps in windows and the camera.')
             : UI.adbMessage(br.message));
-    // #387: the code field stays while wireless debugging is off or still being looked for, not only
-    // in the moments canPair is set (it went back to Off each time, so the field showed for an instant).
-    const pairable = ['needsPair', 'waitingWifi', 'connecting', 'error'].includes(br.state) || !!br.canPair;
     holdRow.hidden = !ph.settings;
     holdSw.set((ph.settings || {}).adbHold !== false);
-    howBtn.hidden = ready;
-    howBtn.textContent = howOpen ? t('Hide steps') : t('Show steps');
-    how.hidden = ready || !howOpen;
-    pairRow.hidden = !pairable;
-    steps.set(br.state === 'needsPair' ? t('TwinDesk pairs with the phone’s wireless debugging once. After that, mirroring, phone apps and ADB control work without this step.') : '');
-    if (qr) qr.update(s, pairable);
-    if (UI.adbBle && UI.adbBle(s, card, row, pill)) {
-      steps.set('');
-      pairRow.hidden = how.hidden = howBtn.hidden = true;
-      if (qr) qr.el.hidden = true;
-    }
+    if (UI.adbBle && UI.adbBle(s, card, row, pill)) setup.hidden = retry.hidden = true;
 
     // The standard build can't read notifications (Play Protect blocks downloaded apps that do).
     const full = !ph.adb || ph.adb.full !== false;
@@ -159,8 +97,8 @@ UI.adbCard = () => {
     fullRow.hidden = full && !(inst && inst.state === 'done');
     fullBtn.hidden = full;
     fullBtn.disabled = !ready || !br.fullApk || (inst && inst.state === 'installing');
-    sysRow.hidden = !ready || !api.sysApps;
-    if (sysRow.hidden && sysOpen) { sysOpen = false; paintSys(); }
+    appsRow.hidden = !ready || !api.sysApps || !UI.sysApps;
+    shellRow.hidden = !ready || !api.sysApps || !s.appTools;
     fullRow.setHint(inst && inst.state !== 'failed' && inst.message ? UI.adbMessage(inst.message, c.name)
       : !br.fullApk ? t('This build of TwinDesk doesn’t include the Android app.')
         : (() => {

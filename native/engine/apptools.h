@@ -5,6 +5,7 @@
 #include "apppart.h"
 #include "cliprules.h"
 #include "iossign.h"
+#include "phoneterm.h"
 #include "smb.h"
 #include "terminals.h"
 #include <mutex>
@@ -51,7 +52,8 @@ public:
 
   bool call(const std::string &name, const Json &args, std::function<void(const Json &)> done); // the page's; false: not for this
   Json smb() const { return smb_->view(); }
-  Json terminals() const { return terms_->view(); }
+  Json terminals() const; // state.terminal; shells: this computer's terminal on the phones
+  void adbShell(const std::string &adb, const std::string &serial, const std::string &name, std::function<void(const Json &)> done); // in a window of the system's terminal app
   Json mesh() const { return terms_->mesh(); }
   Json signing() { return sign_ ? sign_->sign().view() : Json(); }
   bool foldersHold() const { return smb_->holdsWifi(); }
@@ -71,6 +73,9 @@ private:
   Disk smbDisk_, disk_; // smbDisk_: the Keychain may ask the person
   std::unique_ptr<Smb> smb_;
   std::unique_ptr<Terminals> terms_;
+  std::unique_ptr<PhoneTerm> shells_;
+  std::string os_, user_;
+  bool sshd_ = false; // an SSH server answers here
   std::unique_ptr<IosSignHost> sign_; // none: it's off in General › Modules
   std::string held_;
   std::set<int> notes_;

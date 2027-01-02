@@ -65,7 +65,7 @@ printf '%s\n' mediapos appmediapos test/mediapos |
   xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
 printf '%s\n' rzpick apprzpick test/rzpick |
   xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
-printf '%s\n' sysapps appsysapps test/sysapps |
+printf '%s\n' pty phoneterm appkeep test/phoneterm sysapps appsysapps test/sysapps |
   xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
 printf '%s\n' flick test/flick fileshelf test/fileshelf filemenu test/filemenu zipstream qrshare nfc test/qrshare |
   xargs -P "$(getconf _NPROCESSORS_ONLN)" -I{} sh -c '$0 -c {}.cpp -o "out/$(echo {} | tr / -).o"' "$cc"
@@ -185,6 +185,7 @@ $cc out/rzsolo.o out/test-rzsolo.o -o out/rzsolo-test -lcrypto
 $cc out/mediapos.o out/test-mediapos.o out/ada.o -o out/mediapos-test -lcrypto
 $cc out/rzpick.o out/test-rzpick.o -o out/rzpick-test -lcrypto
 $cc out/sysapps.o out/test-sysapps.o -o out/sysapps-test -lcrypto
+$cc out/pty.o out/phoneterm.o out/appkeep.o out/disk.o out/places.o out/loop.o out/test-phoneterm.o -o out/phoneterm-test -lcrypto -pthread
 $cc out/fileshelf.o out/places.o out/disk.o out/loop.o out/test-fileshelf.o -o out/fileshelf-test -lcrypto -pthread
 $cc out/filemenu.o out/places.o out/disk.o out/loop.o out/test-filemenu.o -o out/filemenu-test -lcrypto -pthread
 ${CC:-cc} -O1 -w -Iquickjs -D_GNU_SOURCE -c quickjs/libunicode.c -o out/libunicode.o
@@ -215,6 +216,7 @@ case "${2:-1}" in 1) part "node test/rzsolo.js out/rzsolo-test 200 $n";; esac
 case "${2:-1}" in 1) part "node test/mediapos.js out/mediapos-test 200 $n";; esac
 case "${2:-1}" in 1) part "node test/rzpick.js out/rzpick-test 200 $n";; esac
 case "${2:-1}" in 1) part "node test/sysapps.js out/sysapps-test 500 $n";; esac
+case "${2:-1}" in 1) part "out/phoneterm-test";; esac
 case "${2:-1}" in 1) part "node test/flick.js out/flick-test 1500 $n"; part "node test/fileshelf.js out/fileshelf-test 300 $n"; part "node test/filemenu.js out/filemenu-test $n" "node test/qrshare.js out/qrshare-test $n";; esac
 case "${2:-1}" in 1) part "node test/meshmgr.js out/meshmgr-test 200 $n";; esac
 # First what only thinks; then, not beside it, what looks at how long things take. A second argument runs one of the four.

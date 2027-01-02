@@ -352,6 +352,11 @@ Json installedKeys(const Json &v) {
   for (const auto &[k, x] : entries(v)) if (shape(k, 1, 64, plus(alnum, "._-")) && shape(x, 64, 64, hex) && n++ < 32) o.set(k, x);
   return o;
 }
+Json termPhones(const Json &v) {
+  Json o = Json::List{};
+  for (const Json &x : v.list()) if (shape(x, 1, 64, plus(alnum, "_.:-")) && o.list().size() < 32) o.push(x);
+  return o;
+}
 Json phoneKeys(const Json &v) {
   Json o = object();
   for (const auto &[id, k] : entries(v)) {
@@ -542,6 +547,7 @@ Json settings::normalize(const Json &s, bool win) {
     {"micDevice", cut(audio["micDevice"], 200)}, {"micOut", cut(audio["micOut"], 200)}, {"micFollow", off(audio["micFollow"])}, {"micFollowMs", whole(num(audio["micFollowMs"], 2000, 0, 10000))},
     {"phoneBtDevice", cut(audio["phoneBtDevice"], 400)}});
   o.set("terminal", Json{{"enabled", off(term["enabled"])}, {"allowMac", off(term["allowMac"])}, {"installedKey", term["installedKey"].s()}, {"installedKeys", installedKeys(term["installedKeys"])}});
+  if (const Json l = termPhones(term["phones"]); !l.list().empty()) o.ref("terminal").set("phones", l); // may open a terminal here (phoneterm.h)
 
   const Json &folder = files["receivedFolder"];
   Json from = "all";
