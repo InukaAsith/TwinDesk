@@ -214,7 +214,7 @@ Window::Window(Shell &s, const Json &o) : shell_(s), id_(o["id"].i()), token_(o[
   if (!o.has("closable") || o["closable"]) mask |= NSWindowStyleMaskClosable;
   if (o["minimizable"]) mask |= NSWindowStyleMaskMiniaturizable;
   if (panel) mask |= NSWindowStyleMaskNonactivatingPanel;
-  if (o.has("round") && !o["round"] && !framed_) mask = NSWindowStyleMaskBorderless | (resizable_ ? NSWindowStyleMaskResizable : 0) | (panel ? NSWindowStyleMaskNonactivatingPanel : 0);
+  if (o["draw"] || (o.has("round") && !o["round"] && !framed_)) mask = NSWindowStyleMaskBorderless | (resizable_ ? NSWindowStyleMaskResizable : 0) | (panel ? NSWindowStyleMaskNonactivatingPanel : 0);
   const double w = std::max(1, o["width"].i()), h = std::max(1, o["height"].i());
   Class kind = panel ? TDPanel.class : TDWindow.class;
   win_ = [[kind alloc] initWithContentRect:NSMakeRect(0, 0, w, h) styleMask:mask backing:NSBackingStoreBuffered defer:NO];
