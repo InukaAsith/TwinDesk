@@ -5,9 +5,9 @@ param($new, $old, $version)
 $ErrorActionPreference = 'Stop'
 $at = "$env:ProgramFiles\TwinDesk"; $data = "$env:APPDATA\MacShare"
 function Entry { @(Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'TwinDesk*' }) }
-function Put($exe) {
+function Put($exe) { # minutes on Windows on ARM, where each of its PowerShell lines is emulated
   $t = Get-Date; $p = Start-Process $exe -ArgumentList '/S' -PassThru
-  if (!$p.WaitForExit(240000)) {
+  if (!$p.WaitForExit(900000)) {
     Get-CimInstance Win32_Process | Where-Object { $_.CreationDate -ge $t } | Sort-Object CreationDate | ForEach-Object { "  $($_.CreationDate.ToString('HH:mm:ss')) $($_.ProcessId) of $($_.ParentProcessId): $($_.Name) $($_.CommandLine)" } | Out-Host
     throw "$exe doesn't end"
   }
@@ -54,7 +54,7 @@ Put $new
 if ((Ours).Count) { throw "the old one still runs: $((Ours).Name)" }
 'over itself: ok; ' + (Runs)
 Start-Process "$at\Uninstall TwinDesk.exe" -ArgumentList '/S' -Wait
-for ($k = 0; $k -lt 120 -and ((Test-Path "$at\TwinDesk.exe") -or (Entry)); $k++) { Start-Sleep -Milliseconds 500 } # it goes on as a copy of itself
+for ($k = 0; $k -lt 1200 -and ((Test-Path "$at\TwinDesk.exe") -or (Entry)); $k++) { Start-Sleep -Milliseconds 500 } # it goes on as a copy of itself
 if ((Test-Path "$at\TwinDesk.exe") -or (Entry)) { throw "left: $(Get-ChildItem $at -Recurse -ErrorAction SilentlyContinue | Select-Object -First 5)" }
 if (!(Test-Path "$data\device.json")) { throw 'the settings went with it' }
 'ok   the installer'

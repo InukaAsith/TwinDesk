@@ -104,8 +104,11 @@ jobs:
   windows-arm:
     needs: windows
     if: ${{ !cancelled() && (needs.windows.result == 'success' || inputs.arm_from) }}
+    strategy:
+      fail-fast: false
+      matrix: { kind: [TwinDesk, TwinDesk-FullKVM, TwinDesk-Portable] }
     runs-on: windows-11-arm
-    timeout-minutes: 40
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -113,12 +116,10 @@ jobs:
       - shell: pwsh
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          $v = $env:OLD.Substring(1)
-          foreach ($k in 'TwinDesk', 'TwinDesk-FullKVM') {
-            gh release download $env:OLD -p "$k-Setup-$v-arm64.exe" -D old
-            core/shell/test/installer.ps1 (Resolve-Path "new/$k-Setup-$env:VERSION-arm64.exe") (Resolve-Path "old/$k-Setup-$v-arm64.exe") $env:VERSION
-          }
-          core/shell/test/portable.ps1 (Resolve-Path "new/TwinDesk-Portable-$env:VERSION-arm64.exe") $env:VERSION
+          $v = $env:OLD.Substring(1); $k = '${{ matrix.kind }}'
+          if ($k -eq 'TwinDesk-Portable') { core/shell/test/portable.ps1 (Resolve-Path "new/$k-$env:VERSION-arm64.exe") $env:VERSION; return }
+          gh release download $env:OLD -p "$k-Setup-$v-arm64.exe" -D old
+          core/shell/test/installer.ps1 (Resolve-Path "new/$k-Setup-$env:VERSION-arm64.exe") (Resolve-Path "old/$k-Setup-$v-arm64.exe") $env:VERSION
   # And on Windows 11's generation, where more of it runs (the right-click menu is a package there), with one device and with several.
   windows-11:
     needs: windows
