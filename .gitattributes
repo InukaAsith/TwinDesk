@@ -5,3 +5,13 @@
 *.ps1 text eol=crlf
 *.png binary
 
+
+# GitHub's language bar: the translations are texts, and these files are other projects' or made by a script.
+shared/lang/** linguist-detectable=false
+web/lang/** linguist-detectable=false
+core/engine/quickjs/** linguist-vendored
+core/ada/** linguist-vendored
+shared/airplay/playfair/** linguist-vendored
+core/engine/playfair.cpp linguist-vendored
+android/app/src/main/assets/web/xterm.js linguist-vendored
+core/engine/plugnode/app.h linguist-generated
