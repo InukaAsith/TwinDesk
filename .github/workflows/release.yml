@@ -2,7 +2,7 @@ name: Release
 
 # A release in two steps, by hand (Actions › Release › Run workflow):
 #   files      a draft with docs/release-<version>.md as its notes; every installer is built, tried over the last release's and put on it
-#   checksums  once they're all there: SHA256SUMS.txt. Then publish the draft on GitHub.
+#   checksums  once they're all there: SHA256SUMS.txt, and the notes as they are by then. Then publish the draft on GitHub.
 on:
   workflow_dispatch:
     inputs:
@@ -45,7 +45,8 @@ jobs:
           for w in packages.yml packages-linux.yml build-ios.yml; do gh workflow run "$w" --ref main -f tag="$TAG"; done
       - if: inputs.step == 'checksums'
         run: |
-          v=${TAG#v}; mkdir files; gh release download "$TAG" -D files; rm -f files/SHA256SUMS.txt
+          v=${TAG#v}; gh release edit "$TAG" --notes-file "docs/release-$v.md" # as they are now
+          mkdir files; gh release download "$TAG" -D files; rm -f files/SHA256SUMS.txt
           # every file the notes link to
           grep -oE "releases/download/$TAG/[^)\" ]+" "docs/release-$v.md" | sed 's|.*/||' | sort -u | grep -v SHA256SUMS > want
           cd files; for f in $(cat ../want); do [ -f "$f" ] || { echo "not there yet: $f"; bad=1; }; done; [ -z "$bad" ]

@@ -9,8 +9,8 @@
 | | TwinDesk 4 | |
 |---|---|---|
 | 🖥 **Screen sharing and remote desktop** | **16 ms** screen to screen | Moonlight with Sunshine: 34 ms at best. **2.1× lower latency** |
-| 🖱 **KVM: one mouse and keyboard** | **1.7 ms** to the next screen | TwinDesk 3.4: 150 ms. **85× lower latency** |
-| 📁 **Sending files** | **764 MB/s** | scp: 516 MB/s, rsync: 517 MB/s. **1.5× faster** |
+| 🖱 **KVM: one mouse and keyboard** | **1.5 ms** to the next screen | Barrier: 11 ms. **7× lower latency**, and 85× lower than TwinDesk 3.4 |
+| 📁 **Sending files** | **764 MB/s** | scp: 516 MB/s, rsync: 517 MB/s. **1.5× faster**, and 10,000 small files 2.5× faster than TwinDesk 3 |
 | 📱 **Phone mirroring** | on TdStream, up to 120 fps | with your keyboard and mouse mapped to phone games |
 | 🪶 **Memory in the tray** | **75 MB** | TwinDesk 3.4: 654 MB. **8.7× less** |
 
@@ -75,8 +75,10 @@ Throw a photo off your phone and watch it land on your computer. **Flick** moves
 
 ## How these were measured
 
-- **Screens:** 1080p at 60 fps, from painted on one screen to seen on the other, TwinDesk and Moonlight with Sunshine on the same computer and the same stable test network, without a graphics card ([details](https://github.com/InukaAsith/TwinDesk/blob/main/docs/tdstream.md)).
-- **The pointer:** from the screen's edge to the next screen, edge resistance off, compared with TwinDesk 3.4.
+On a test bench; your devices add their own screen and network. [Every number, and how](https://github.com/InukaAsith/TwinDesk/blob/main/docs/benchmarks.md).
+
+- **Screens:** 1080p at 60 fps, from painted on one screen to seen on the other, TwinDesk and Moonlight with Sunshine on the same computer and the same stable test network, without a graphics card.
+- **The pointer:** crossing to the next screen with the edge's resistance off, TwinDesk 4 and Barrier 2.4 on the same computer, without a network. 85× is against TwinDesk 3.4's 150 ms, measured at 1.7.
 - **Files:** a 1 GB file from memory to memory on one four-core Linux computer, encrypted, the middle of five runs (scp of three, rsync of two). Between your devices the network sets the limit.
 - **Memory:** hidden in the tray on Linux, every program's resident memory added up, compared with TwinDesk 3.4.
 
