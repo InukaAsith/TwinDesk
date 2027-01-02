@@ -38,12 +38,19 @@ int main() {
   for (int width : {320, 480, 240}) {
     assert(SetWindowPos(w, HWND_BOTTOM, 20, 20, width, 200, SWP_NOACTIVATE));
     assert(capture.bounds() && capture.w == width && capture.h == 200);
-    assert(capture.changed(1));
-    capture.compose();
-    assert(capture.read([](const uint8_t *pixels, int stride) {
-      const auto p = pixels + stride * 40 + 40 * 4;
-      assert(p[0] == 220 && p[1] == 120 && p[2] == 40);
-    }));
+    // Its first picture can be from before it was painted: the painted one comes, in 5 seconds at most.
+    bool painted = false;
+    for (const ULONGLONG end = GetTickCount64() + 5000; !painted && GetTickCount64() < end;) {
+      InvalidateRect(w, nullptr, FALSE);
+      UpdateWindow(w);
+      if (!capture.changed(100)) continue;
+      capture.compose();
+      assert(capture.read([&](const uint8_t *pixels, int stride) {
+        const auto p = pixels + stride * 40 + 40 * 4;
+        painted = p[0] == 220 && p[1] == 120 && p[2] == 40;
+      }));
+    }
+    assert(painted);
   }
   DestroyWindow(w);
   assert(!capture.bounds());
