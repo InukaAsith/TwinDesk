@@ -4847,4 +4847,7 @@
   "TwinDesk, new": "TwinDesk，新",
   "Sent by": "发送方式",
   "TwinDesk sends the picture over UDP on Wi-Fi: less delay when the network is busy. Needs TwinDesk on the phone. Where it can’t, scrcpy takes over. For windows opened from now on.": "TwinDesk 在 Wi-Fi 上通过 UDP 发送画面：网络繁忙时延迟更低。手机上需要有 TwinDesk。无法使用时由 scrcpy 接替。对此后打开的窗口生效。",
+  "Phones and tablets": "手机和平板电脑",
+  "May open a terminal on this computer": "可以打开此电脑的终端",
+  "In TwinDesk on the phone, open Terminal. This computer asks once whether it may.": "在手机的 TwinDesk 中打开“终端”。此电脑会询问一次是否允许。",
 });

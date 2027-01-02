@@ -4846,4 +4846,7 @@
   "TwinDesk, new": "TwinDesk, новое",
   "Sent by": "Отправляет",
   "TwinDesk sends the picture over UDP on Wi-Fi: less delay when the network is busy. Needs TwinDesk on the phone. Where it can’t, scrcpy takes over. For windows opened from now on.": "TwinDesk отправляет изображение по UDP через Wi-Fi: меньше задержка, когда сеть занята. Нужен TwinDesk на телефоне. Где он не может, работает scrcpy. Для окон, открытых с этого момента.",
+  "Phones and tablets": "Телефоны и планшеты",
+  "May open a terminal on this computer": "Может открывать терминал на этом компьютере",
+  "In TwinDesk on the phone, open Terminal. This computer asks once whether it may.": "В TwinDesk на телефоне откройте «Терминал». Этот компьютер один раз спросит, можно ли.",
 });

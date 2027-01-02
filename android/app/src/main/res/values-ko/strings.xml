@@ -9,6 +9,7 @@
     <string name="input_service_desc">무선 디버깅을 사용할 수 없을 때(예: 블루투스 연결) TwinDesk에서 페어링한 컴퓨터가 마우스와 키보드로 이 휴대폰을 탭하고 스크롤하고 입력할 수 있게 합니다. TwinDesk는 커서를 공유하는 동안 해당 컴퓨터가 보내는 명령만 실행하며 화면 내용을 읽지 않습니다. 단, 컴퓨터에서 이 휴대폰의 잠금을 해제하는 기능을 직접 켠 경우에만 잠금화면이나 앱 잠금의 PIN 입력판을 찾아 잠금 정보를 입력합니다.</string>
     <string name="label_screen">Mac 화면</string>
     <string name="label_remote">리모컨</string>
+    <string name="label_terminal">터미널</string>
     <string name="label_deck">Deck</string>
     <string name="label_send">컴퓨터로 보내기</string>
     <string name="label_copy">컴퓨터로 복사</string>

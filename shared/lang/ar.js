@@ -5278,4 +5278,7 @@
   "TwinDesk, new": "TwinDesk، جديد",
   "Sent by": "يُرسل بواسطة",
   "TwinDesk sends the picture over UDP on Wi-Fi: less delay when the network is busy. Needs TwinDesk on the phone. Where it can’t, scrcpy takes over. For windows opened from now on.": "يرسل TwinDesk الصورة عبر UDP على Wi-Fi: تأخير أقل عندما تكون الشبكة مشغولة. يتطلب وجود TwinDesk على الهاتف. وحيث لا يستطيع، يتولى scrcpy الأمر. للنوافذ التي تُفتح من الآن فصاعدًا.",
+  "Phones and tablets": "الهواتف والأجهزة اللوحية",
+  "May open a terminal on this computer": "يمكنه فتح طرفية على هذا الكمبيوتر",
+  "In TwinDesk on the phone, open Terminal. This computer asks once whether it may.": "في TwinDesk على الهاتف، افتح الطرفية. يسأل هذا الكمبيوتر مرة واحدة إن كان ذلك مسموحًا.",
 });

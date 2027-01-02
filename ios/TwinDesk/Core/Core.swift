@@ -47,6 +47,7 @@ final class Core: ObservableObject, LinkEvents {
     lazy var shareIn = ShareIn(self)
     lazy var mic = Mic(self)
     lazy var mesh = MeshMgr(self) // the whole mesh's computers on Overview (shared/mesh-view.js, read only): asks only while shown
+    lazy var term = Term(self) // the computer's terminal here (the Terminal page)
     lazy var pcApps = PcApps(self) // the computer's apps here, each window full screen (the Apps page)
     lazy var pluginPages = PluginPages(self) // pages of the computer's plugins (PluginPages.swift)
     lazy var deck = Deck(self) // the Deck: tiles here the computer runs, while it offers it (Deck.swift)
@@ -126,7 +127,7 @@ final class Core: ObservableObject, LinkEvents {
         discovery.onChange = { [unowned self] in self.refresh(); DispatchQueue.main.async { self.offBle(); self.ble.start() } }
         discovery.onInvite = { [unowned self] f in self.onInvite(f) }
         discovery.free = { [unowned self] in !self.link.connected && self.link.state != "connecting" && self.link.pair == nil && !self.peer.connected && !self.store.left }
-        features = [sync, clip, notifs, signer, files, fclip, flickIn, drive, info, capture, taskAlerts, mirror, pcApps, screen, sound, remote, media, dev, smb, hub, camera, usb, ble, ancs, shareIn, mic, deck, pluginPages, mesh, drop, unlock]
+        features = [sync, clip, notifs, signer, files, fclip, flickIn, drive, info, capture, taskAlerts, mirror, pcApps, term, screen, sound, remote, media, dev, smb, hub, camera, usb, ble, ancs, shareIn, mic, deck, pluginPages, mesh, drop, unlock]
         link.bleRx = { [unowned self] in self.ble.lastDown }
     }
 

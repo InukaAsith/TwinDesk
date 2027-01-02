@@ -90,6 +90,7 @@ contextBridge.exposeInMainWorld('macshare', {
   setReZume: call('setReZume'), // ReZume tab (shared/rezume.js)
   rezumeDo: call('rezumeDo'), // … Open, Dismiss, Send to
   openTerminal: call('openTerminal'),
+  termMesh: call('termMesh'), // Terminal: whether a phone may open one here (shared/ui-term-mesh.js)
   setupSshd: call('setupSshd'),
   setFiles: call('setFiles'),
   setDrive: call('setDrive'), // File Sharing › TwinDesk Drive
