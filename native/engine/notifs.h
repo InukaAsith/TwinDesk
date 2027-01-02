@@ -39,6 +39,7 @@ public:
     std::function<void()> change;
     std::function<void(const Json &items)> fresh;      // the list has new ones, or another: for keeping it; may be missing
     std::function<void()> cleared;                     // may be missing
+    std::function<void(const Json &)> removed;         // these, by the person; may be missing
   };
   // pop, codes: made by who makes this one, there longer than it. solo: one device at a time.
   Notifs(Clock &c, Os os, bool solo, std::string self, Hooks h, NotifPop *pop, notif::Codes &codes);
@@ -69,6 +70,7 @@ public:
   bool reply(const std::string &id, const std::string &text);
   void open(const Json &item); // a pop-up was clicked
   void clear();
+  void remove(const Json &ids); // out of the list here; the device they came from keeps them
   bool takes(const std::string &id) const; // that device's are shown here
   const Json &history() const { return history_; }
   void history(Json items); // with the kept ones back

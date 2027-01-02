@@ -50,12 +50,12 @@ async function until(what, fn, ms = 10000) {
 }
 const x = (display, ...a) => cp.spawnSync(pixels, a, { encoding: 'utf8', env: { ...process.env, DISPLAY: display } }).stdout.trim();
 const COLOURS = [[0xc0, 0x20, 0x20], [0x20, 0xa0, 0x40], [0x20, 0x40, 0xc0], [0xd0, 0xc0, 0x20]];
-// The four colours of the shared screen, each in its corner of the viewer's window.
+// The four colours of the shared screen, each in its corner of the viewer's window, below its title bar.
 function right(display, name) {
   const t = x(display, 'look', name), [w, h, ...c] = t.split(' ');
   if (c.length !== 4) return t;
   const near = c.every((v, k) => COLOURS[k].every((o, i) => Math.abs(o - parseInt(v.slice(i * 2, i * 2 + 2), 16)) < 24));
-  return near && Math.abs(w / h - 16 / 9) < 0.05 ? true : t;
+  return near && Math.abs(w / (h - 36) - 16 / 9) < 0.05 ? true : t;
 }
 
 async function screenOf(size) {

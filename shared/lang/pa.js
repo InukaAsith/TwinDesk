@@ -736,6 +736,7 @@
   "Join every device automatically": "ਹਰ ਡਿਵਾਈਸ ਨਾਲ ਆਪਣੇ-ਆਪ ਜੁੜੋ",
   "Joining": "ਜੁੜ ਰਿਹਾ ਹੈ",
   "Joining {ssid}…": "{ssid} ਨਾਲ ਜੁੜ ਰਿਹਾ ਹੈ…",
+  "Hide bar": "ਪੱਟੀ ਲੁਕਾਓ",
   "Keep on top": "ਉੱਪਰ ਰੱਖੋ",
   "Wake and unlock the phone to open this app.": "ਇਹ ਐਪ ਖੋਲ੍ਹਣ ਲਈ ਫ਼ੋਨ ਅਨਲੌਕ ਕਰੋ।",
   "Keep phone screen off while using apps": "ਐਪਾਂ ਵਰਤਦੇ ਸਮੇਂ ਫ਼ੋਨ ਦੀ ਸਕ੍ਰੀਨ ਬੰਦ ਰੱਖੋ",

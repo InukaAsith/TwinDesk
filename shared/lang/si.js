@@ -736,6 +736,7 @@
   "Join every device automatically": "සියලු උපාංග ස්වයංක්‍රීයව සම්බන්ධ කරන්න",
   "Joining": "සම්බන්ධ වෙමින්",
   "Joining {ssid}…": "{ssid} වෙත සම්බන්ධ වෙමින්…",
+  "Hide bar": "තීරුව සඟවන්න",
   "Keep on top": "ඉහළින් තබන්න",
   "Wake and unlock the phone to open this app.": "මෙම app විවෘත කිරීමට දුරකථනය අවදි කර අගුළු ඇරින්න.",
   "Keep phone screen off while using apps": "apps භාවිත කරන අතරතුර දුරකථන තිරය අක්‍රියව තබන්න",

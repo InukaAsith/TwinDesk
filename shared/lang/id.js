@@ -708,6 +708,7 @@
   "Join every device automatically": "Join every device automatically",
   "Joining": "Joining",
   "Joining {ssid}…": "Joining {ssid}…",
+  "Hide bar": "Sembunyikan bilah",
   "Keep on top": "Keep on top",
   "Wake and unlock the phone to open this app.": "Unlock the phone to open this app.",
   "Keep phone screen off while using apps": "Keep phone screen off while using apps",

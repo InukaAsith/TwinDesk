@@ -492,6 +492,7 @@ private:
       b.log = [this](const std::string &x) { log(x); };
       b.remembered = [this](const clip::Item &i) { if (history_) history_->remembered(i); };
       b.cleared = [this] { if (history_) history_->cleared(HistoryKeeper::Clip); };
+      b.removed = [this](const clip::Item &i) { if (history_) history_->removed(i); };
     };
     if (several_) {
       Clip::Hooks b;
@@ -615,7 +616,7 @@ private:
     decks();
     looksForNew();
     notifs_ = std::make_unique<AppNotifs>(part(), *board_, [this](const Json &m) { AppAndroid *const a = several_ && !m["originId"].s().empty() ? droidOf(m["originId"].s()) : &droid(); if (a) a->notified(m); }, [this](const Json &l) { if (history_) history_->fresh(l); },
-      [this] { if (history_) history_->cleared(HistoryKeeper::Notifs); });
+      [this] { if (history_) history_->cleared(HistoryKeeper::Notifs); }, [this](const Json &l) { if (history_) history_->removed(l); });
     notifs_->pill = [this](bool on) { tellPlugins("pill", Json::List{on}); };
     kept();
     nearby(me.fp);
@@ -4939,6 +4940,7 @@ private:
     else if (name == "setClipboard") turn("clipboard", a);
     else if (name == "copyHistory") clips([&](auto &c) { c.copyHistory(size_t(std::max(0, a.i()))); });
     else if (name == "clearHistory") clips([](auto &c) { c.clearHistory(); });
+    else if (name == "removeHistory") clips([&](auto &c) { c.removeHistory(size_t(std::max(0, a["index"].i())), a["at"].num()); });
     else if (name == "pinHistory") clips([&](auto &c) { c.pinHistory(size_t(std::max(0, a["index"].i())), a["on"].yes()); });
     else if (name == "copyText" || name == "copyLiteral") {
       const std::string &t = a.s();

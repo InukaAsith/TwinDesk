@@ -730,6 +730,7 @@
   "Join every device automatically": "Relier tous les appareils automatiquement",
   "Joining": "Adhésion au mesh",
   "Joining {ssid}…": "Connexion à {ssid}…",
+  "Hide bar": "Masquer la barre",
   "Keep on top": "Garder au premier plan",
   "Wake and unlock the phone to open this app.": "Déverrouillez le téléphone pour ouvrir cette app.",
   "Keep phone screen off while using apps": "Garder l’écran du téléphone éteint pendant l’utilisation des apps",

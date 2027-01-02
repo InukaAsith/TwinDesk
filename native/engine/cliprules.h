@@ -116,6 +116,7 @@ public:
   void trim(double max); // the pinned ones stay
   void clear() { trim(0); }
   bool pin(size_t n, bool on);
+  std::optional<Item> take(size_t n, double at); // out of the list; at: when it was copied, as the page had it
   const std::vector<Item> &all() const { return items_; }
   void put(std::vector<Item> l) { items_ = std::move(l); }
   static Json view(const Item &i);
