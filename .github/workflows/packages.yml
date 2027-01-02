@@ -12,6 +12,10 @@ on:
         description: Only try Windows on ARM, with the files of this run (its number).
         required: false
         default: ''
+      windows_only:
+        description: Only the Windows files; the Mac's and the phones' stay as they are.
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths: ['core/**', 'windows/**', 'android/app/**', 'shared/**', 'web/**', 'windows-helper/**', '.github/workflows/packages.yml', '!core/*/linux/**']
@@ -153,7 +157,7 @@ jobs:
           core/shell/test/installer.ps1 (Resolve-Path "new/TwinDesk-FullKVM-Setup-$env:VERSION.exe") (Resolve-Path "old/TwinDesk-FullKVM-Setup-$v.exe") $env:VERSION
           core/shell/test/installer-pro.ps1 (Resolve-Path "new/TwinDesk-FullKVM-Setup-$env:VERSION.exe") (Resolve-Path "old/TwinDesk-FullKVM-Setup-$v.exe")
   android:
-    if: ${{ !inputs.arm_from }}
+    if: ${{ !inputs.arm_from && !inputs.windows_only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -196,7 +200,7 @@ jobs:
         run: gh release upload "${{ inputs.tag }}" android/dist/TwinDesk-*.apk --clobber
   # The disk images, one on a Mac of each kind: signed as the one people have, and put over it. By hand only: Macs are few.
   mac:
-    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.arm_from }}
+    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.arm_from && !inputs.windows_only }}
     env: { TAG: '${{ inputs.tag }}' }
     strategy:
       fail-fast: false
