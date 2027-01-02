@@ -9,14 +9,18 @@ const WIN = process.platform === 'win32', ID = 'a'.repeat(32), TOKEN = 'ab'.repe
 const until = async (what, fn, ms = 8000) => { for (const end = Date.now() + ms; ; await sleep(10)) { const x = await fn(); if (x) return x; if (Date.now() > end) throw new Error('never ' + what); } };
 
 // A hand on the mouse and the keyboard.
-let hand = null, answered = null;
+let hand = null, answered = null, pointer = {};
 if (WIN) {
   hand = cp.spawn('powershell', ['-NoProfile', '-Command', '-'], { stdio: ['pipe', 'pipe', 'inherit'] });
-  hand.stdout.on('data', (d) => { if (/done/.test(d) && answered) answered(); });
+  hand.stdout.on('data', (d) => { const m = /pointer (\w+) (\d+)/.exec(d); if (m) pointer = { gone: m[1] === 'True', guards: +m[2] }; if (/done/.test(d) && answered) answered(); });
   hand.stdin.write(`Add-Type -Name U -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, int d, UIntPtr e); [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern int GetSystemMetrics(int n);'\n`);
+  // Whether the arrow is see-through all over, as the helper leaves it while the mouse is elsewhere; and how many guards wait to put it back.
+  hand.stdin.write(`Add-Type -Name P -Namespace W -MemberDefinition '[StructLayout(LayoutKind.Sequential)] struct I { public int icon, x, y; public IntPtr mask, colour; } [DllImport("user32.dll")] static extern IntPtr LoadCursorW(IntPtr i, IntPtr n); [DllImport("user32.dll")] static extern bool GetIconInfo(IntPtr c, out I i); [DllImport("gdi32.dll")] static extern int GetBitmapBits(IntPtr b, int n, byte[] to); [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr b); public static bool Gone() { I i; if (!GetIconInfo(LoadCursorW(IntPtr.Zero, (IntPtr)32512), out i)) throw new System.Exception("no pointer"); var b = new byte[8192]; int n = GetBitmapBits(i.mask, 8192, b); bool gone = n > 0 && i.colour == IntPtr.Zero; for (int k = 0; k < n && gone; k++) if (b[k] != (k < n / 2 ? 255 : 0)) gone = false; DeleteObject(i.mask); if (i.colour != IntPtr.Zero) DeleteObject(i.colour); return gone; }'\n`);
 }
 const does = (lin, win) => (WIN ? new Promise((ok) => { answered = ok; hand.stdin.write(win + "\n'done'\n"); }) : new Promise((ok) => cp.execFile('xdotool', lin, () => ok())));
 const move = (x, y) => does(['mousemove_relative', '--', String(x), String(y)], `[W.U]::mouse_event(1,${x},${y},0,[UIntPtr]::Zero)`);
+const look = async () => { await does([], "'pointer ' + [W.P]::Gone() + ' ' + @(Get-Process twindesk-cursor -ErrorAction SilentlyContinue).Count"); return pointer; };
+const becomes = async (gone) => { for (let k = 0; ; k++) { const l = await look(); if (l.gone === gone) return `${l.guards} beside the helpers`; if (k > 60) throw new Error(gone ? 'it never went' : 'it stays away'); await sleep(100); } };
 const middle = () => does(['mousemove', '600', '400'], '[void][W.U]::SetCursorPos([W.U]::GetSystemMetrics(0)-200,[W.U]::GetSystemMetrics(1)/2)');
 const button = (down) => does([down ? 'mousedown' : 'mouseup', '1'], `[W.U]::mouse_event(${down ? 2 : 4},0,0,0,[UIntPtr]::Zero)`);
 const wheel = () => does(['click', '5'], '[W.U]::mouse_event(0x800,0,0,-120,[UIntPtr]::Zero)');
@@ -50,6 +54,7 @@ const pasteKeys = () => does(['key', 'ctrl+alt+v'], '17,18,86|%{[W.U]::keybd_eve
     send({ t: 'phone.input', on: true, via: 'auto' });
     await sleep(500);
     await step('over the edge', async () => { const n = await over(); const m = await until('there', () => at(n, (x) => x.t === 'phone.pointer' && x.on)); if (m.x > 200) throw new Error('it came in at ' + m.x); await until('woken', () => at(n, (x) => x.t === 'phone.wake')); });
+    if (WIN) await step('the pointer here is hidden, with what gives it back ready', async () => { const x = await becomes(true); if (!pointer.guards) throw new Error('no twindesk-cursor'); return x; });
     await step('it moves', async () => {
       if (WIN) await sleep(250); // just after the crossing the helper leaves out what was on its way from before it (Capture.cs, StaleMs)
       const n = heard.length, took = [];
@@ -70,10 +75,15 @@ const pasteKeys = () => does(['key', 'ctrl+alt+v'], '17,18,86|%{[W.U]::keybd_eve
     await step('a key', async () => { const n = heard.length; await key(true); await until('down', () => at(n, (m) => input('k')(m) && m.k === 29 && m.d === 1)); await key(false); await until('up', () => at(n, (m) => input('k')(m) && m.k === 29 && m.d === 0)); });
     await step('the shortcut for copied files is the tablet’s now', async () => { const n = heard.length; await pasteKeys(); await until('there', () => at(n, (m) => m.t === 'fclip.key' && m.action === 'paste')); await sleep(200); if (at(n, (m) => input('k')(m) && m.k === 50)) throw new Error('the V went too'); });
     await step('home over the same edge', async () => { const n = heard.length; for (let k = 0; k < 200 && !at(n, (m) => m.t === 'phone.pointer' && !m.on); k++) await move(-40, 0), await sleep(8); await until('home', () => at(n, (m) => m.t === 'phone.pointer' && !m.on)); });
+    if (WIN) await step('the pointer is here again', () => becomes(false));
     await step('at home nothing goes there', async () => { await sleep(300); const n = heard.length; await move(-20, 0); await button(true); await button(false); await sleep(300); const m = at(n, (x) => /^phone\.(in|pointer)$/.test(x.t)); if (m) throw new Error(JSON.stringify(m)); });
     await step('quitting while it’s there brings it home', async () => {
       await sleep(400); const n = await over(); await until('there', () => at(n, (m) => m.t === 'phone.pointer' && m.on));
-      if (WIN) return 'not tried on Windows'; // nothing there ends it as the tray does
+      if (WIN) { // nothing there ends it as the tray does; killed, the pointer has to come back
+        await becomes(true);
+        cp.spawnSync('taskkill', ['/F', '/IM', `${path.basename(exe, '.exe')} Engine.exe`]);
+        return `the engine killed: the pointer is back, ${await becomes(false)}`;
+      }
       p.kill('SIGTERM'); await until('home', () => at(n, (m) => m.t === 'phone.pointer' && !m.on));
     });
   } catch (e) { bad++; console.log('FAIL', e.message); }
