@@ -210,9 +210,12 @@
   }
   window.addEventListener('resize', () => { if (viewGestures) cancelViewTouch(); applyViewport(); scheduleDetail(); });
 
-  function setOverlay(t) {
-    overlay.textContent = t || '';
-    overlay.classList.toggle('hidden', !t);
+  function setOverlay(text) {
+    overlay.textContent = text || '';
+    overlay.classList.toggle('hidden', !text);
+    const by = document.getElementById('by'); // this app takes TdStream, and it isn't WebRTC that's connecting
+    by.hidden = !text || typeof TD.place !== 'function' || (!!pc && !under);
+    if (!by.hidden) by.firstChild.textContent = t('Powered by');
   }
 
   // steady: no hints, and the answer leaves out the playout-delay extension, so the computer's

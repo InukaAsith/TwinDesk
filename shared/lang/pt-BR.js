@@ -3,6 +3,19 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["pt-BR"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "screen to screen": "de tela a tela",
+  "lower latency than the leading alternative": "menos latência que a principal alternativa",
+  "1080p at 60 fps, measured on a stable test network.": "1080p a 60 fps, medido em uma rede de teste estável.",
+  "Fully native C++. New engine, new protocols. No Electron, no Node.js.": "C++ totalmente nativo. Novo motor, novos protocolos. Sem Electron, sem Node.js.",
+  "lower latency": "menos latência",
+  "less memory": "menos memória",
+  "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).": "Comparado ao TwinDesk 3.4. Latência: ponteiro até a próxima tela, sem resistência na borda. Memória: na bandeja, Linux (RSS).",
+  "Encrypted UDP transport with forward error correction and no frame queue.": "Transporte UDP criptografado com correção de erros e sem fila de quadros.",
+  "Meet TwinDesk 4": "Conheça o TwinDesk 4",
+  "Powered by": "Com tecnologia",
+  "The fastest screen sharing and remote desktop.": "O compartilhamento de tela e a área de trabalho remota mais rápidos.",
+  "The fastest KVM": "O KVM mais rápido",
+  "Flick from this computer": "Flick a partir deste computador",
   "Allow this device to open apps": "Permitir que este dispositivo abra apps",
   "Opens this computer’s apps there, each in a window of its own. Needs control.": "Abre os apps deste computador lá, cada um em uma janela própria. Precisa do controle.",
   "The service will restart briefly. Your settings and pairings will stay the same.": "O serviço será reiniciado brevemente. Suas configurações e os pareamentos serão mantidos.",
@@ -3756,8 +3769,6 @@
   "Load plugin": "Carregar um plugin",
   "Select a .tdplugin file, or the twindesk-plugin.json file in a plugin’s folder": "Um arquivo .tdplugin ou o twindesk-plugin.json da pasta de um plugin",
   "All plugins are up to date. Built-in features are updated with TwinDesk.": "Todos os plugins estão atualizados. Os recursos que vêm com o TwinDesk são atualizados com ele.",
-  "Flick and plugins": "Flick e plugins",
-  "Send files with a flick, and add what you like.": "Envie arquivos com um gesto e adicione o que quiser.",
   "Push a photo or file off the phone’s screen and it lands on this computer. Drag one over the screen edge here and it goes back.": "Empurre uma foto ou um arquivo para fora da tela do telefone e ele chega a este computador. Arraste um pela borda da tela aqui e ele volta.",
   "Music, files and devices at the top of the screen": "Música, arquivos e dispositivos no topo da tela",
   "Agents that use this computer and your phone": "Agentes que usam este computador e seu telefone",

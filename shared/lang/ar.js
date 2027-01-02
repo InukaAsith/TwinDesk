@@ -3,6 +3,19 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["ar"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "screen to screen": "من شاشة إلى شاشة",
+  "lower latency than the leading alternative": "زمن استجابة أقل من البديل الرائد",
+  "1080p at 60 fps, measured on a stable test network.": "1080p بمعدل 60 إطارًا في الثانية، مقيس على شبكة اختبار مستقرة.",
+  "Fully native C++. New engine, new protocols. No Electron, no Node.js.": "C++ أصلي بالكامل. محرك جديد وبروتوكولات جديدة. بلا Electron وبلا Node.js.",
+  "lower latency": "زمن استجابة أقل",
+  "less memory": "ذاكرة أقل",
+  "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).": "مقارنةً بـ TwinDesk 3.4. زمن الاستجابة: انتقال المؤشر إلى الشاشة التالية دون مقاومة الحافة. الذاكرة: في علبة النظام، Linux (RSS).",
+  "Encrypted UDP transport with forward error correction and no frame queue.": "نقل UDP مشفّر مع تصحيح الأخطاء ودون طابور إطارات.",
+  "Meet TwinDesk 4": "تعرّف على TwinDesk 4",
+  "Powered by": "مدعوم من",
+  "The fastest screen sharing and remote desktop.": "أسرع مشاركة شاشة وسطح مكتب بعيد.",
+  "The fastest KVM": "أسرع KVM",
+  "Flick from this computer": "Flick من هذا الكمبيوتر",
   "Allow this device to open apps": "السماح لهذا الجهاز بفتح التطبيقات",
   "Opens this computer’s apps there, each in a window of its own. Needs control.": "يفتح تطبيقات هذا الكمبيوتر هناك، كل منها في نافذة خاصة به. يتطلب التحكم.",
   "KDE window sharing": "مشاركة نوافذ KDE",
@@ -3168,8 +3181,6 @@
   "Load plugin": "تحميل إضافة",
   "Select a .tdplugin file, or the twindesk-plugin.json file in a plugin’s folder": "اختر ملف ‎.tdplugin، أو ملف twindesk-plugin.json من مجلد الإضافة",
   "All plugins are up to date. Built-in features are updated with TwinDesk.": "كل الإضافات محدَّثة. الميزات المدمجة تُحدَّث مع TwinDesk.",
-  "Flick and plugins": "Flick والإضافات",
-  "Send files with a flick, and add what you like.": "أرسل الملفات بنقرة سحب، وأضف ما يعجبك.",
   "Push a photo or file off the phone’s screen and it lands on this computer. Drag one over the screen edge here and it goes back.": "ادفع صورة أو ملفًا خارج شاشة الهاتف فيصل إلى هذا الكمبيوتر. اسحب ملفًا عبر حافة الشاشة هنا فيعود.",
   "Music, files and devices at the top of the screen": "الموسيقى والملفات والأجهزة أعلى الشاشة",
   "Agents that use this computer and your phone": "وكلاء يستخدمون هذا الكمبيوتر وهاتفك",

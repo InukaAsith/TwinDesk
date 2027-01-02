@@ -544,6 +544,10 @@ void Screens::openWindow(bool quiet) {
 void Screens::relook() {
   if (!viewer_ || !on_.t) return;
   Json l = look_.over(on_.t, on_.looks ? on_.looks() : Json(), in_);
+  if (l["wait"] && on_.tds && on_.tds() && !(on_.viaRtc && on_.viaRtc())) { // the picture will come over TdStream
+    Json w = l["wait"];
+    w.set("by", on_.t("Powered by", Json())), l.set("wait", std::move(w));
+  }
   if (const Json m = on_.monitor ? on_.monitor(at_) : Json(); m) l.set("scale", m["scale"]);
   const std::string text = l.text();
   if (text != looked_) looked_ = text, viewer_->say({{"op", "over"}, {"look", l}});

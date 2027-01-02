@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. TwinDesk Web in Turkish (web/lang/pick.js loads it).
 window.TwinDeskWeb = { lang: 'tr', messages: {
+  "Powered by": "Altyapı",
   "Another device uses {name}’s apps now.": "{name} uygulamalarını şu anda başka bir cihaz kullanıyor.",
   "No tiles on this page yet.": "Bu sayfada henüz kutucuk yok.",
   "Opacity": "Opaklık",
