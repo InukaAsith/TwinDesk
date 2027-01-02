@@ -31,6 +31,7 @@ namespace MacShare
         static Stylus stylus; // a phone's stylus (Stylus.cs)
         static Touch touch; // a viewer's fingers (Touch.cs)
         static Smoother smoother; // the phone Remote's moves, eased out (k.mm with smooth)
+        static readonly MovesWaiting moves = new MovesWaiting(); // the others', until the UI thread gets to them
         static ClipWatch clipWatch; // "clipboard" events: something was copied (ClipWatch.cs)
         static DropEdge dropEdge;
         static LocalEdge localEdge; // the strip's view of our capture (DropEdge.cs)
@@ -263,6 +264,14 @@ namespace MacShare
                 string l = line;
                 if (l.Trim().Length == 0) continue;
                 if (Net.Handle(l)) continue; // Bluetooth / Wi-Fi Direct: on this thread (Net.cs)
+                double dx, dy;
+                if (MovesWaiting.Is(l, out dx, out dy)) // those that wait are one (MovesWaiting.cs)
+                {
+                    MovesWaiting.Batch b = moves.Add(dx, dy);
+                    if (b != null) invoker.BeginInvoke((MethodInvoker)delegate { Move(b); });
+                    continue;
+                }
+                moves.Close();
                 invoker.BeginInvoke((MethodInvoker)delegate { Dispatch(l); });
             }
             // stdin closed: main is gone. Give the user their input back and exit.
@@ -361,6 +370,22 @@ namespace MacShare
             if (!code.EndsWith("Left")) vks.Add(right);
             if (!code.EndsWith("Right")) vks.Add(left);
             return vks;
+        }
+
+        // `inject` of k.mm, for all that waited: as Dispatch does it for one.
+        static void Move(MovesWaiting.Batch b)
+        {
+            double dx, dy;
+            moves.Take(b, out dx, out dy);
+            capture.Touch();
+            Injector.Heard();
+            try
+            {
+                Injector.Wake();
+                smoother.Flush(injector.Move);
+                injector.Move(dx, dy);
+            }
+            catch (Exception) { }
         }
 
         static void Dispatch(string line)
