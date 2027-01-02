@@ -4,7 +4,7 @@
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["fa"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
   "Meet TwinDesk 4": "با TwinDesk 4 آشنا شوید",
-  "Fully native, in C++ and Rust. No Electron, no Node.js.": "کاملاً بومی، با C++ و Rust. بدون Electron و بدون Node.js.",
+  "Fully native, in C++. No Electron, no Node.js.": "کاملاً بومی، با C++. بدون Electron و بدون Node.js.",
   "smaller to download. On Windows it’s {now} MB, it was {was}.": "دانلود کمتر. در Windows اکنون {now} مگابایت است، قبلاً {was} بود.",
   "With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.": "بدون مقاومت لبه، نشانگر در {now} میلی‌ثانیه به صفحهٔ بعدی می‌رسد. در 3.4 این کار {was} میلی‌ثانیه طول می‌کشید.",
   "Pictures never wait in line. You always see the newest one.": "تصویرها هرگز در صف نمی‌مانند. همیشه تازه‌ترین را می‌بینید.",

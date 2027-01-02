@@ -325,11 +325,21 @@
   const h = (title) => el('h1', { text: t(title) });
   const say = (s, v, cls) => el('p', cls ? { class: cls, text: t(s, v) } : { text: t(s, v) });
   const go4 = (...b) => el('div', { class: 'go' }, b);
-  // The 4 on the logo, as the logo's own windows are: a colour from light to dark, a lit edge, and glass.
-  const FOUR_D = 'M33 9 10 48H58M44 31V71';
-  const FOUR_SIGN = '<svg viewBox="0 0 68 80" aria-hidden="true"><defs><linearGradient id="tw-4" gradientUnits="userSpaceOnUse" x1="10" y1="2" x2="50" y2="78"><stop offset="0" stop-color="#8fe3ff"/><stop offset=".5" stop-color="#2f8bff"/><stop offset="1" stop-color="#1b4fe0"/></linearGradient>'
-    + '<linearGradient id="tw-4e" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="80"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#9cc4ff"/></linearGradient></defs>'
-    + `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${FOUR_D}" stroke="url(#tw-4e)" stroke-width="16.5"/><path d="${FOUR_D}" stroke="url(#tw-4)" stroke-width="14"/></g></svg>`;
+  // The logo with a 4 of glass on its corner: the logo is seen through it, blurred, under a light tint, a lit rim and a shine.
+  const FOUR_D = 'M140 104 117 143H165M151 126V166';
+  const LOGO4 = `<svg viewBox="0 0 176 176" aria-hidden="true"><defs>
+    <linearGradient id="tw-4t" gradientUnits="userSpaceOnUse" x1="115" y1="97" x2="160" y2="174"><stop offset="0" stop-color="#fff" stop-opacity=".62"/><stop offset=".45" stop-color="#cfe2ff" stop-opacity=".2"/><stop offset="1" stop-color="#7fd0ff" stop-opacity=".38"/></linearGradient>
+    <linearGradient id="tw-4r" gradientUnits="userSpaceOnUse" x1="115" y1="97" x2="165" y2="174"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity=".85"/></linearGradient>
+    <filter id="tw-4b" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="3.2"/></filter>
+    <filter id="tw-4s" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
+    <filter id="tw-4h" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation=".7"/></filter>
+    <mask id="tw-4m" maskUnits="userSpaceOnUse" x="0" y="0" width="176" height="176"><path class="d" d="${FOUR_D}" stroke="#fff" stroke-width="16"/></mask>
+    <mask id="tw-4e" maskUnits="userSpaceOnUse" x="0" y="0" width="176" height="176"><path class="d" d="${FOUR_D}" stroke="#fff" stroke-width="16"/><path class="d" d="${FOUR_D}" stroke="#000" stroke-width="14.2"/></mask></defs>
+    <image href="${HERE}logo-own.webp" width="154" height="154"/>
+    <path class="d" d="${FOUR_D}" stroke="#0a0820" stroke-opacity=".5" stroke-width="15" transform="translate(0 4)" filter="url(#tw-4s)"/>
+    <g mask="url(#tw-4m)"><rect width="176" height="176" fill="#2563f0"/><image href="${HERE}logo-own.webp" width="162" height="162" x="-3" y="-3" filter="url(#tw-4b)"/><rect width="176" height="176" fill="url(#tw-4t)"/></g>
+    <path class="d" d="${FOUR_D}" stroke="url(#tw-4r)" stroke-width="17" mask="url(#tw-4e)"/>
+    <path class="d" d="M137 103 115.500 139M147.500 125V134M147.500 152V164" stroke="#fff" stroke-opacity=".6" stroke-width="2" filter="url(#tw-4h)"/></svg>`;
   // TdStream's sign, large: glass behind, and the play button in front of it.
   const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="tw-p1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cc4ff"/><stop offset="1" stop-color="#0a5bd8"/></linearGradient>'
     + '<linearGradient id="tw-p2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#c3dcff"/></linearGradient></defs>'
@@ -340,12 +350,12 @@
   // The 100 MB: TwinDesk-Setup 3.6.5 has 127.5, 4.0.0's first one 28.0 (Linux' package: 97.8 and 20.2).
   function native(step, next) {
     const sum = (n, ...words) => el('div', {}, [el('b', { text: n, 'data-literal': '' }), ...words]);
-    page(step, [el('h1', { class: 'meet', text: t('Meet TwinDesk 4') }), say('Fully native, in C++ and Rust. No Electron, no Node.js.', null, 'on'),
+    page(step, [el('h1', { class: 'meet', text: t('Meet TwinDesk 4') }), say('Fully native, in C++. No Electron, no Node.js.', null, 'on'),
       el('div', { class: 'sums' }, [
         sum('100×', say('Up to 100 times faster than TwinDesk 3.4'),
           say('With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.', { now: '1\u2060–\u20602', was: 150 }, 'fine')),
         sum('100 MB', say('smaller to download. On Windows it’s {now} MB, it was {was}.', { now: 28, was: 128 }))]),
-      go4(next())], el('div', { class: 'logo4' }, [el('img', { src: HERE + 'logo-own.webp', alt: '' }), el('i', { html: FOUR_SIGN })]));
+      go4(next())], el('div', { class: 'logo4', html: LOGO4 }));
   }
 
   // TdStream. No other product and no times here: what docs/tdstream.md has is from one computer and a simulated network.
