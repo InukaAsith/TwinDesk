@@ -4,7 +4,7 @@ name: TwinDesk 4 installers
 on:
   workflow_dispatch:
   push:
-    branches: [main, plain-names]
+    branches: [main]
     paths: ['core/**', 'windows/**', 'android/app/**', 'shared/**', 'web/**', 'windows-helper/**', '.github/workflows/packages.yml', '!core/*/linux/**']
 permissions:
   contents: read
