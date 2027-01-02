@@ -17,9 +17,9 @@
   const here = mac ? tr('this Mac') : linux ? tr('this computer') : tr('this PC');
   const isPhone = (s) => !!(s && s.phone && s.phone.connected);
 
-  // Wireless debugging isn't ready: one line, with the way to Connection. used(s): it's needed here.
+  // Wireless debugging isn't ready: one line, with its popup (shared/ui-android.js). used(s): it's needed here.
   const needAdb = (hint, used = () => true) => {
-    const row = UI.row(tr('Wireless debugging isn’t set up'), hint, [UI.button(tr('Set Up'), () => UI.go('connection'), 'small primary')]);
+    const row = UI.row(tr('Wireless debugging isn’t set up'), hint, [UI.button(tr('Set Up'), () => UI.adbSetup(), 'small primary')]);
     const card = UI.card('', [row]);
     return { el: card, update(s) { const br = (s.phone || {}).bridge || {}; card.hidden = br.state === 'ready' || !used(s); row.setHint(br.state === 'connecting' ? tr('Connecting to the phone’s wireless debugging…') : hint); } };
   };
@@ -36,11 +36,18 @@
     build(body) {
       const { el, api } = UI;
       // Auto, Full (ADB) or Limited (Native: settings.phone.mirror 'auto' | 'adb' | 'native'): the bridge says which it is now.
-      const adb = needAdb(tr('Mirroring in Full (ADB) needs it. Set it up once on the Connection page, or choose Limited.'), (s) => ((s.phone || {}).bridge || {}).mirror !== 'native');
+      const adb = needAdb(tr('Mirroring in Full (ADB) needs it, once. Or choose Limited under Connection.'), (s) => ((s.phone || {}).bridge || {}).mirror !== 'native');
       const mode = UI.segmented([{ value: 'auto', icon: 'refresh', label: tr('Auto') }, { value: 'adb', icon: 'terminal', label: tr('Full (ADB)') }, { value: 'native', icon: 'phone', label: tr('Limited') }], (v) => api.setPhone({ mirror: v }));
       const modeRow = UI.row(tr('Show the screen through'), '', [mode.el]);
       const showBtn = UI.button(tr('Show Phone Screen'), () => api.phoneScreen(true), 'primary');
-      const showRow = UI.row(tr('Phone screen'), tr('Opens in its own window. Close it any time; the phone keeps running.'), [showBtn]);
+      const big = el('div', { class: 'mi-name', attrs: { 'data-literal': '' } });
+      const state = el('div', { class: 'hint mi-state', attrs: { role: 'status' } });
+      const dot = el('i', { class: 'mi-dot', attrs: { 'aria-hidden': 'true' } });
+      const facts = el('div', { class: 'mi-facts', attrs: { 'data-literal': '' } });
+      // First on the page: whose screen, whether it can be shown, how it comes here, and the button.
+      const hero = UI.card('', [el('div', { class: 'mi-hero' }, [
+        el('div', { class: 'device phone mi-phone', attrs: { 'aria-hidden': 'true' } }),
+        el('div', { class: 'mi-text' }, [big, el('div', { class: 'mi-line' }, [dot, state]), facts]), showBtn])], { cls: 'keep-on' });
       // Two phones or more (Multi-device on the Mac): which one this page is for (#263).
       const pick = api.phonePick ? UI.select([], (v) => api.phonePick(v)) : null;
       const pickRow = pick && typeof pick.options === 'function' ? UI.row(tr('Phone'), tr('Which phone Show Phone Screen opens, and this page shows'), [pick.el]) : null;
@@ -63,41 +70,40 @@
       const fps = UI.select([{ value: '120', label: tr('120 fps') }, { value: '60', label: tr('60 fps') }, { value: '30', label: tr('30 fps, lighter') }], (v) => api.setPhone({ fps: Number(v) }));
       const fpsRow = UI.row(tr('Frame rate'), tr('120 fps is smoother where the phone’s screen runs at 120 Hz. It takes more of its battery. For windows opened from now on.'), [fps]); // TwinDesk 4
       const soundRow = UI.row(tr('Play phone sound here'), tr('Android 11 or later'), [sound]);
-      const rows = [
-        soundRow,
+      const directRow = UI.row(tr('Skip adbd'), tr('Over Wi-Fi, the picture, sound and input go straight to this computer, encrypted, instead of through wireless debugging. Falls back on its own if the phone can’t be reached'), [direct]);
+      const video = [
         UI.row(tr('Picture quality'), tr('For the phone screen and app windows'), [quality]),
         fpsRow,
-        engineRow,
-        UI.row(tr('Skip adbd'), tr('Over Wi-Fi, the picture, sound and input go straight to this computer, encrypted, instead of through wireless debugging. Falls back on its own if the phone can’t be reached'), [direct]),
         UI.row(tr('Low latency'), tr('The phone’s encoder sends each frame as soon as it’s ready. Some phones ignore it'), [lowLatency]),
       ];
+      const input = [], keys = [], display = [];
       // Windows: Back, Home, Recents and Notifications in the title bar, as on the Mac; Side panel
       // (off) puts all the buttons down the right of each phone window instead (settings.phone.controls).
       let controls = null;
       if (!mac && !linux) {
         controls = UI.switch((v) => api.setPhone({ controls: v ? 'side' : 'top' }), { label: tr('Side panel') });
-        rows.push(UI.row(tr('Side panel'), tr('All the buttons down the right of each phone window: volume, rotate, screenshot and more. Off: Back, Home, Recents and Notifications in the title bar.'), [controls]));
+        display.push(UI.row(tr('Side panel'), tr('All the buttons down the right of each phone window: volume, rotate, screenshot and more. Off: Back, Home, Recents and Notifications in the title bar.'), [controls]));
       }
-      let enterSends = null, enterAll = null, enterAllRow = null, arrowSwipe = null, hover = null, hopWake = null;
+      let enterSends = null, enterAll = null, enterAllRow = null, arrowSwipe = null, hover = null, hopWake = null, wakeRow = null;
       {
         enterSends = UI.switch((v) => api.setPhone({ enterSends: v }), { label: tr('{key} sends messages', { key: mac ? 'Return' : 'Enter' }) });
-        rows.push(UI.row(tr('{key} sends messages', { key: mac ? 'Return' : 'Enter' }), tr('In WhatsApp, Instagram and Telegram. {shortcut} adds a new line.', { shortcut: mac ? '⇧Return' : 'Shift+Enter' }), [enterSends]));
+        keys.push(UI.row(tr('{key} sends messages', { key: mac ? 'Return' : 'Enter' }), tr('In WhatsApp, Instagram and Telegram. {shortcut} adds a new line.', { shortcut: mac ? '⇧Return' : 'Shift+Enter' }), [enterSends]));
         // Every other app too (#359): the phone's Accessibility finds the field's Send or its Enter action.
         enterAll = UI.switch((v) => api.setPhone({ enterAll: v }), { label: tr('In every app') });
         enterAllRow = UI.row(tr('In every app'), tr('{key} sends or searches in any app: comments, chats, search boxes. Needs TwinDesk’s Accessibility service on the phone.', { key: mac ? 'Return' : 'Enter' }), [enterAll]);
-        rows.push(enterAllRow);
+        keys.push(enterAllRow);
         arrowSwipe = UI.switch((v) => api.setPhone({ arrowSwipe: v }), { label: tr('Arrow keys swipe') });
-        rows.push(UI.row(tr('Arrow keys swipe'), tr('Up and down through feeds and Shorts, left and right through pages. Off: arrows move the text cursor.'), [arrowSwipe]));
+        keys.push(UI.row(tr('Arrow keys swipe'), tr('Up and down through feeds and Shorts, left and right through pages. Off: arrows move the text cursor.'), [arrowSwipe]));
         hopWake = UI.switch((v) => api.setPhone({ hopWake: v }), { label: tr('Wake the phone when the cursor reaches it') });
-        rows.push(UI.row(tr('Wake the phone when the cursor reaches it'), tr('If it’s locked, its PIN pad opens too: type the PIN or password here and press {key}. It isn’t saved.', { key: mac ? 'Return' : 'Enter' }), [hopWake]));
+        wakeRow = UI.row(tr('Wake the phone when the cursor reaches it'), tr('If it’s locked, its PIN pad opens too: type the PIN or password here and press {key}. It isn’t saved.', { key: mac ? 'Return' : 'Enter' }), [hopWake]);
         hover = UI.switch((v) => api.setPhone({ hover: v }), { label: tr('Mouse hover') });
-        rows.push(UI.row(tr('Mouse hover'), tr('Apps on the phone see the pointer pass over them, as with a mouse plugged in. Off: only clicks and drags reach the phone.'), [hover]));
+        input.push(UI.row(tr('Mouse hover'), tr('Apps on the phone see the pointer pass over them, as with a mouse plugged in. Off: only clicks and drags reach the phone.'), [hover]));
       }
       // The phone's own screen stays dark while an app window is open (settings.phone.keepPanelOff, #247).
       let keepOff = null;
       if (mac) {
         keepOff = UI.switch((v) => api.setPhone({ keepPanelOff: v }), { label: tr('Keep phone screen off while using apps') });
-        rows.push(UI.row(tr('Keep phone screen off while using apps'), tr('Opening from sleep can briefly light the phone, and the phone may require an unlock.'), [keepOff]));
+        display.push(UI.row(tr('Keep phone screen off while using apps'), tr('Opening from sleep can briefly light the phone, and the phone may require an unlock.'), [keepOff]));
       }
       // The phone screen window's Rotate and screen off, here rather than in its title bar (Windows'
       // side panel has them too).
@@ -107,17 +113,24 @@
         rotateRow = UI.row(tr('Rotate the phone screen'), '', [rotateBtn]);
         screenOff = UI.switch(() => api.phoneScreenAct('screenPower'), { label: tr('Phone screen off') });
         offRow = UI.row(tr('Phone screen off'), '', [screenOff]);
-        rows.push(rotateRow, offRow);
+        display.unshift(rotateRow, offRow);
       }
-      const optsCard = UI.card(tr('Phone windows'), rows);
       const kbRow = UI.row(tr('Mouse and keyboard'), tr('Push the pointer past the screen edge to use the phone.'), [UI.button(tr('Mouse Settings'), () => UI.go('cursor'), 'small')]);
 
       // Unlock the phone with this computer's Touch ID or Windows Hello (shared/phonekey.js): off until turned on.
       const how = mac ? tr('Touch ID') : tr('Windows Hello');
       const finger = UI.switch((v) => api.setPhone({ fingerUnlock: v }), { label: tr('Unlock with a fingerprint') });
       const fingerRow = UI.row(tr('Unlock with a fingerprint'), '', [finger]);
-      const fingerCard = UI.card(tr('Unlock'), [fingerRow]);
-      body.append(UI.card('', [modeRow]), adb.el, UI.card('', pickRow ? [pickRow, showRow] : [showRow]), winCard, UI.card('', [kbRow]), fingerCard, optsCard); // the settings last
+      const fingerCard = UI.card('', [fingerRow]);
+      if (pickRow) hero.prepend(pickRow);
+      // Its settings by what they change, one group at a time.
+      body.append(hero, adb.el, winCard, UI.groupedSections([
+        { id: 'video', title: tr('Video and audio'), cards: [UI.card(tr('Video'), video), UI.card(tr('Audio'), [soundRow])] },
+        { id: 'input', title: tr('Input'), cards: [UI.card(tr('Pointer'), [kbRow, ...input]), UI.card(tr('Keyboard'), keys)] },
+        { id: 'display', title: tr('Display'), cards: display.length ? [UI.card('', display)] : [] },
+        { id: 'connection', title: tr('Connection'), cards: [UI.card(tr('Method'), [modeRow]), UI.card(tr('Transport'), [engineRow, directRow])] },
+        { id: 'security', title: tr('Security'), cards: [fingerCard, UI.card('', [wakeRow])] },
+      ].filter((g) => g.cards.length)));
 
       let winKey = '';
       return (s) => {
@@ -130,6 +143,7 @@
           pick.options(list.map((p) => ({ value: p.id, label: p.name || p.id })));
           if (ph.activeId) pick.set(ph.activeId);
         }
+        const st = ph.settings || {};
         const tv = !!(UI.isTv && UI.isTv(s));
         const native = br.mirror === 'native';
         mode.set(br.mirrorMode || (native ? 'native' : 'adb'));
@@ -142,9 +156,15 @@
             : native ? tr('Limited: {phone} shares its screen itself. Tap Start there each time. Touch and typing need the full app’s Accessibility; no dragging in steps, hover or pinch', { phone: name })
               : tr('Full (ADB): through wireless debugging, with full touch, keys and sound') + (ready ? '' : tr(' (not set up yet)')));
         showBtn.disabled = native ? !br.nativeMirror || UI.onBle(s) : !ready;
-        showRow.setHint(native && UI.onBle(s) ? tr('Screens need Wi-Fi: {phone} is connected through Bluetooth', { phone: name })
-          : tr(tv ? 'Opens in its own window. Close it any time; the TV keeps running.' : 'Opens in its own window. Close it any time; the phone keeps running.'));
-        const st = ph.settings || {};
+        const open = (br.windows || []).some((w) => w.kind === 'screen');
+        const say = native && UI.onBle(s) ? tr('Screens need Wi-Fi: {phone} is connected through Bluetooth', { phone: name })
+          : native ? (br.nativeMirror ? tr('Ready. Tap Start on the phone when it asks.') : tr('Update TwinDesk on {phone}', { phone: name }))
+            : open ? tr('Showing now') : ready ? tr('Ready') : br.state === 'connecting' ? tr('Connecting…') : tr('Needs wireless debugging');
+        if (state.textContent !== say) state.textContent = say;
+        dot.className = 'mi-dot ' + (showBtn.disabled ? 'warn' : 'ok');
+        big.textContent = name;
+        const line = [native ? tr('Limited') : tr('Full (ADB)'), native ? '' : `${st.fps || 60} fps`, native ? '' : `${st.bitrateMbps || 8} Mb/s`, st.sound && !tv ? tr('Sound here') : ''].filter(Boolean).join(' · ');
+        if (facts.textContent !== line) facts.textContent = line;
         const fg = br.finger;
         fingerCard.hidden = !fg;
         if (fg) {
@@ -207,7 +227,7 @@
     hidden: (s) => !isPhone(s),
     build(body) {
       const { el, api } = UI;
-      const adb = needAdb(tr('Phone apps in windows need it. Set it up once on the Connection page.'));
+      const adb = needAdb(tr('Phone apps in windows need it, once.'));
       const search = el('input', { type: 'search', placeholder: tr('Search apps'), autocomplete: 'off', spellcheck: false, attrs: { 'aria-label': tr('Search apps') } });
       const count = el('span', { class: 'hint' });
       const grid = el('div', { class: 'app-grid' });

@@ -179,7 +179,7 @@ bool WebHub::ownHost(S h, bool anyIp) const {
   in6_addr six;
   if (!isIPv4(h) && inet_pton(AF_INET6, h.c_str(), &six) != 1) return false;
   if (anyIp || h == "127.0.0.1" || h == "::1") return true;
-  const auto l = webnet::ipv4s();
+  const auto l = tailnet::is(h) ? Ifaces::list(true) : webnet::ipv4s(); // a browser that came over Tailscale
   return std::any_of(l.begin(), l.end(), [&](const Iface &i) { return i.address == h; });
 }
 bool WebHub::foreign(const Request &r) const { // from a browser's page that isn't one of ours
@@ -605,6 +605,10 @@ bool WebHub::onLink(const S &id, const S &candidate, bool fromPhone) const {
 }
 bool WebHub::sendRtc(const S &id, Json m) {
   const S t = m["t"].s();
+  if (tail(t, ".offer") && on_.tailIce) if (const P p = primary(id); p && tailnet::is(p->s->ip)) { // through its relay (tailturn.h)
+    const Json *d = dev(id);
+    if (const Json ice = on_.tailIce(p->s->ip, d ? (*d)["name"].s() : ""); ice.kind() != Json::Null) m.set("ice", ice);
+  }
   if (tail(t, ".ice") && !onLink(id, m["candidate"], false)) return true;
   if (const P p = primary(id); p && p->link == "USB-C" && m["sdp"].kind() == Json::String && (tail(t, ".offer") || tail(t, ".answer"))) {
     const S sdp = m["sdp"].s();
@@ -1035,8 +1039,16 @@ Json WebHub::links() {
   const S h = host(), p = std::to_string(port()), plain = "http://" + ip + ":" + std::to_string(port() + 1) + "/";
   // The QR code: plain http on the address (works before the certificate is trusted and where .local names don't resolve); the page moves
   // itself to the secure name when it can. short: the address to type, when this computer has the name and the port.
-  return Json{{"qr", plain + "#pair=" + code_ + "&qk=" + qk_ + "&h=" + uri::encode(h) + "&p=" + p}, {"secure", "https://" + h + ":" + p + "/"}, {"plain", plain}, {"ip", ip}, {"host", h}, {"port", port()}, {"all", ipList(l)},
+  Json o{{"qr", plain + "#pair=" + code_ + "&qk=" + qk_ + "&h=" + uri::encode(h) + "&p=" + p}, {"secure", "https://" + h + ":" + p + "/"}, {"plain", plain}, {"ip", ip}, {"host", h}, {"port", port()}, {"all", ipList(l)},
     {"short", mdns_ && mdns_->aliasHeld() && shortHttp_ ? kAlias : ""}};
+  // The same over Tailscale, without the name: nothing answers to it there.
+  for (const Iface &i : Ifaces::list(true)) {
+    if (!tailnet::is(i.address) || !isIPv4(i.address)) continue;
+    const S at = "http://" + i.address + ":" + std::to_string(port() + 1) + "/";
+    o.set("tail", Json{{"ip", i.address}, {"plain", at}, {"qr", at + "#pair=" + code_ + "&qk=" + qk_ + "&p=" + p}});
+    break;
+  }
+  return o;
 }
 // Each computer once, this one first. The address is the one on the asker's network when there is one.
 Json WebHub::peers(const S &asker) {

@@ -913,7 +913,9 @@ private:
     h.dock = [](const std::string &, const Json &) {};
 #endif
     peerApps_ = std::make_unique<AppPeerApps>(part(), std::move(h));
-    sysApps_ = std::make_unique<AppSysApps>(part(), AppSysApps::Hooks{[this] { return droid().bridge(); }, [this] { return droid().adb(); }});
+    sysApps_ = std::make_unique<AppSysApps>(part(), AppSysApps::Hooks{[this] { return droid().bridge(); }, [this] { return droid().adb(); },
+      [this] { const auto c = several_ ? who(mesh_->hub().selectedId()) : now(); return c ? c->name : std::string(); },
+      [this](const std::string &adb, const std::string &serial, const std::string &name, SysApps::Done done) { tools_ ? tools_->adbShell(adb, serial, name, std::move(done)) : done(Json{{"ok", false}}); }});
   }
   // The Full KVM edition: its code is there, and it isn't switched off.
   bool fullKvm() const {
@@ -2842,6 +2844,7 @@ private:
 #endif
     h.share = WebHost::Share{[this] { return tools_ ? tools_->share() : Json(); }, [this](bool on) { if (tools_) tools_->share(on); }, [this](const std::string &dir) { if (tools_) tools_->choose(dir); }};
     h.flick = [this]() -> Flick * { return flick_ ? &flick_->flick() : nullptr; };
+    h.tailIce = [this](const std::string &ip, const std::string &name) { return tail_.iceFor("ios", false, ip, name); };
     h.smb = [this](const std::string &host) { return tools_ ? tools_->access(host) : Json(); };
     web_ = std::make_unique<AppWeb>(part(), std::move(h));
     if (notifs_) notifs_->web = [this](const Json &n) { if (web_) web_->notif(n); };
@@ -4091,6 +4094,7 @@ private:
       Json t = settings_["terminal"];
       t.erase("installedKey"), t.erase("installedKeys");
       o.ref("files").set("smb", tools_->smb()), o.set("terminal", over(t, tools_->terminals())), o.set("iosSign", tools_->signing());
+      o.set("appTools", true); // the pages may offer what only this engine has: appsysapps.h
       if (several_) o.set("termMesh", tools_->mesh());
     }
     if (guard_) guard_->state(o);

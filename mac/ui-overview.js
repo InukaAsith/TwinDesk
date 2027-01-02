@@ -109,11 +109,11 @@ UI.tab({
     // One section at a time, as General: Nearby (the device connected, this computer, who's around and Connect device), Paired (devices, TwinDesk Web, ANCS), Tailscale, Settings.
     body.append(UI.groupedSections([
       { id: 'nearby', title: tr('Nearby'), cards: [
+          UI.card('', [addrRow, ipRow], { cls: 'cx-top' }),
           permCard,
           ...(webCard ? [webCard.hero] : []),
           hero,
           returnCard,
-          UI.card('', [addrRow, ipRow], { cls: 'cx-top' }),
           ...lists.cards, ...(ancsNear ? [ancsNear.el] : []), UI.connect.big(),
       ] },
       { id: 'paired', title: tr('Paired'), cards: [

@@ -43,6 +43,7 @@ public:
     std::function<void(const std::string &cmd)> mediaDo;
     std::function<bool()> flickOn;
     std::function<void(const Json *m, const std::string &dev)> flick; // null: it went
+    std::function<Json(const std::string &ip, const std::string &name)> tailIce; // for a device over Tailscale: its RTCConfiguration, or null
     std::function<bool()> extendable; // a screen of its own can be made for a device
     std::function<lantype::Ports()> ports;
     std::function<void()> refreshPorts; // another cable: read them again

@@ -43,3 +43,31 @@
 /* A computer's stand, joined to its screen: a neck and a foot */
 .hero .device.pc::after { border: 0; bottom: -12px; height: 9px; left: 50%; right: auto; width: 34px; transform: translateX(-50%); border-radius: 2px;
   background: linear-gradient(var(--text), var(--text)) center top / 10px 100% no-repeat, linear-gradient(var(--text), var(--text)) center bottom / 100% 3px no-repeat; }
+
+/* Share to a browser (shared/ui-webshare.js) */
+.im-dialog.ws-dialog[open] { width: min(460px, calc(100vw - 32px)); }
+.ws-body { display: flex; flex-direction: column; align-items: center; gap: 16px; min-height: 0; }
+.ws-body > .cx-way, .ws-body > :last-child { align-self: stretch; }
+.ws-body .im-modes { margin-bottom: 0; }
+.im-qr.ws-qr { margin: 0; min-width: 200px; min-height: 200px; }
+.ws-qr[hidden], .ws-now > [hidden] { display: none; }
+.ws-wait { width: 30px; height: 30px; box-sizing: border-box; border: 3px solid rgba(0, 0, 0, 0.14); border-top-color: #0a84ff; border-radius: 50%; animation: ws-turn 0.8s linear infinite; }
+@keyframes ws-turn { to { transform: rotate(1turn); } }
+.ws-now { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.ws-say { font-size: 16px; }
+.ws-acts { display: flex; gap: 8px; margin-top: 6px; }
+.ws-acts > [hidden] { display: none; }
+.cx-dialog .ws-body > .card { width: 100%; max-width: none; align-self: stretch; margin: 2px 0 0; }
+
+/* Mirroring's first card (shared/ui-mirror.js) */
+.mi-hero { display: flex; align-items: center; gap: 22px; padding: 20px; }
+.mi-hero > .mi-phone { flex: none; margin: 0; }
+.mi-text { flex: 1; min-width: 0; }
+.mi-name { font-size: 19px; font-weight: 650; }
+.mi-line { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.mi-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #ff9f0a; }
+.mi-dot.ok { background: #30d158; }
+.mi-facts { margin-top: 10px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.mi-hero > .btn { min-height: 44px; padding-inline: 24px; font-size: 15px; }
+@media (max-width: 760px) { .mi-hero { flex-wrap: wrap; } .mi-hero > .btn { flex-basis: 100%; justify-content: center; } }
+.im-where.im-where { width: 200px; text-align: center; font-size: 13px; }
