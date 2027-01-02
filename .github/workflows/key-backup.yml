@@ -1,0 +1,22 @@
+name: Key backup
+
+# Once, by hand: the Android signing key back to its owner, encrypted with the secret KEY_BACKUP_PASSWORD. Goes again after.
+on: workflow_dispatch
+
+permissions: {}
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          PASSWORD: ${{ secrets.KEY_BACKUP_PASSWORD }}
+        run: |
+          [ -n "$KEYSTORE" ] || { echo "::error::No ANDROID_KEYSTORE secret"; exit 1; }
+          [ ${#PASSWORD} -ge 20 ] || { echo "::error::KEY_BACKUP_PASSWORD is missing, or shorter than 20 characters"; exit 1; }
+          printf %s "$KEYSTORE" | base64 -di > /dev/null || { echo "::error::ANDROID_KEYSTORE isn't base64"; exit 1; }
+          printf %s "$KEYSTORE" | openssl enc -aes-256-cbc -pbkdf2 -iter 1000000 -salt -pass env:PASSWORD -out android-key.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 1000000 -pass env:PASSWORD -in android-key.enc | cmp - <(printf %s "$KEYSTORE")
+      - uses: actions/upload-artifact@v4
+        with: { name: android-key, path: android-key.enc, retention-days: 1, if-no-files-found: error }
