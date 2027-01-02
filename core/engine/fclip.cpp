@@ -301,7 +301,7 @@ void FileClip::pasteNow(const std::shared_ptr<Incoming> &inc, const std::string 
                       h_.startPaste(from, Json{{"batch", inc->id}, {"list", inc->list}, {"dirs", inc->dirs}, {"items", inc->items}, {"dir", b.dir}});
   if (!native && someone) h_.expect(from, b);
   if (sys_ == Linux) {
-    if (pasting_) pasting_->into = into;
+    if (pasting_ && into) pasting_->into = into; // one still under way from before keeps its own
   } else pasting_ = std::make_shared<Pasting>(Pasting{inc->id, into});
   toCopied(Json{{"t", "fclip.paste"}, {"id", inc->id}});
   if (!native) {
