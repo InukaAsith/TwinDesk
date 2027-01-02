@@ -8,7 +8,7 @@ on:
       old: { description: The one before, required: true, default: v3.6.5 }
 
 permissions:
-  contents: read
+  contents: write # drafts too
 
 jobs:
   page:

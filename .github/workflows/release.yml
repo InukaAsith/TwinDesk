@@ -6,6 +6,7 @@ name: Release
 #   checksums  once they're all there: SHA256SUMS.txt
 #   publish    the draft as it is, if its files are still those of the checksums; winget hears of it (a release published by a
 #              workflow starts no other by itself)
+#   draft      a published one goes back to a draft, with its files and notes; the one before is the latest again
 on:
   workflow_dispatch:
     inputs:
@@ -20,7 +21,7 @@ on:
       step:
         description: files first, checksums when every file is there, then publish
         type: choice
-        options: [files, title, checksums, publish]
+        options: [files, title, checksums, publish, draft]
         default: files
 
 permissions:
@@ -63,3 +64,5 @@ jobs:
           [ "$(ls | grep -vc SHA256SUMS)" = "$(wc -l < SHA256SUMS.txt)" ] || { echo "a file came after the checksums"; exit 1; }
           cd ..; gh release edit "$TAG" --draft=false --latest
           gh workflow run winget.yml --ref main -f tag="$TAG"
+      - if: inputs.step == 'draft'
+        run: gh release edit "$TAG" --draft
