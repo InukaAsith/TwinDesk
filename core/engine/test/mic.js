@@ -84,8 +84,11 @@ const cfg = () => ({ micSend: r() < 0.6, micReceive: r() < 0.5, ...(r() < 0.3 ? 
 const MSG = () => pick({ t: 'mic.policy', accept: true }, { t: 'mic.policy', accept: true, ask: true }, { t: 'mic.policy', accept: false }, { t: 'mic.policy', accept: 1 }, { t: 'mic.offer', session: int(1, 3), sdp: pick('S', 'S', 5) },
   { t: 'mic.answer', session: int(1, 3), sdp: pick('S', 'S', null) }, { t: 'mic.ice', session: 1, to: 'recv', candidate: { candidate: 'c' } }, { t: 'mic.stop' });
 const STATE = () => ({ sending: r() < 0.5, receiving: r() < 0.5, error: pick('', null, 'broke'), into: pick('', 'CABLE Input'), outError: pick('', 'Output X: no'), inputs: pick(null, [{ id: 'm1', label: 'Mic' }, { label: 5 }]), outputs: many(int(0, 2), (k) => ({ id: 'o' + k, label: 'x'.repeat(pick(3, 210)) })) });
+// What has to have come up; some are rare, so it goes on for a while until they have.
+const ALL = ['open', 'close', 'win start-send', 'win stop-send', 'win stop-recv', 'win mic.offer', 'win mic.answer', 'win mic.ice', 'win devices', 'send mic.policy', 'send mic.stop', 'send mic.offer', 'ask', 'sending'];
+let made = 0;
 (async () => {
-  for (let k = 0; k < count; k++) {
+  for (; made < count || (made < count * 5 && ALL.some((k) => !seen[k])); made++) {
     const several = r() < 0.7, up = new Set();
     await step('new', cfg(), several, pick('linux', 'linux', 'win'));
     for (let n = int(10, 50); n > 0; n--) {
@@ -103,6 +106,6 @@ const STATE = () => ({ sending: r() < 0.5, receiving: r() < 0.5, error: pick('',
     if (!w.asked.size) { lines.push('["end"]'); w.log = []; x.mic._linuxMic = async () => {}; if (several) x.mic.meshHub = { setAudioSticky() {} }; x.mic.shutdown(); await quiet(); want.push(J({ log: w.log, v: x.mic.view(), to: several ? x.hub._audioRoute.targetId || '' : '' })); }
   }
   T.compare(process.argv[2], lines, want);
-  for (const k of ['open', 'close', 'win start-send', 'win stop-send', 'win stop-recv', 'win mic.offer', 'win mic.answer', 'win mic.ice', 'win devices', 'send mic.policy', 'send mic.stop', 'send mic.offer', 'ask', 'sending']) if (!seen[k]) { console.error(`never: ${k}`); process.exit(1); }
-  process.stdout.write(`mic: ok, ${count} computers, ${lines.length} steps (seed ${seed})\n`);
+  for (const k of ALL) if (!seen[k]) { console.error(`never: ${k}`); process.exit(1); }
+  process.stdout.write(`mic: ok, ${made} computers, ${lines.length} steps (seed ${seed})\n`);
 })();
