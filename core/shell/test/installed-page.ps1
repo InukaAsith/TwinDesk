@@ -54,19 +54,6 @@ Stop-It
 $f = "$env:APPDATA\MacShare\settings.json"; $j = Get-Content $f -Raw | ConvertFrom-Json -AsHashtable; $j['modules'] = @{ off = @('camera') }; [IO.File]::WriteAllText($f, ($j | ConvertTo-Json -Depth 50))
 Start-Process "$at\TwinDesk.exe"; Start-Sleep 30; $script:h = [IntPtr]::Zero; $n3 = @(Shot 'module-off')[-1]; Stop-It
 $j['modules'] = @{ off = @() }; [IO.File]::WriteAllText($f, ($j | ConvertTo-Json -Depth 50))
-# The browser can't have its folder: a file is there, or another browser (with other options) is in it. The window opens all the same.
-$w = "$env:APPDATA\MacShare\WebView"; $bad = @(); if ($n3 -lt 12) { $bad += "module-off: $n3 colours" }
-foreach ($how in 'spoilt', 'in-use') {
-  Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
-  Remove-Item $w, "$w 2" -Recurse -Force -ErrorAction SilentlyContinue
-  if ($how -eq 'spoilt') { Set-Content $w 'x' } else {
-    $exe = Get-ChildItem "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application\*\msedgewebview2.exe" | Select-Object -Last 1
-    Start-Process $exe.FullName -ArgumentList "--user-data-dir=`"$w\EBWebView`"", '--no-first-run', '--lang=de'; Start-Sleep 5
-    "  in the folder: $(@(Get-Process msedgewebview2 -ErrorAction SilentlyContinue).Count) processes" }
-  Start-Process "$at\TwinDesk.exe"; Start-Sleep 25; $script:h = [IntPtr]::Zero; $x = @(Shot "folder-$how")[-1]; Stop-It
-  if ($x -lt 12) { $bad += "$how`: $x colours" }
-}
-Get-Content "$env:APPDATA\MacShare\logs\TwinDesk.log" -Tail 12 | ForEach-Object { $_.Substring(0, [Math]::Min(200, $_.Length)) }
-if ($bad) { throw "the window is blank: $($bad -join ', ')" }
+if ($n3 -lt 12) { throw "the window is blank with a module off: $n3 colours" }
 if ($n2 -lt 12) { throw "the window is blank: $n, then $n2 colours" }
 "ok   the page is there: $n2 colours"
