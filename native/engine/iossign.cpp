@@ -885,6 +885,7 @@ void IosSign::refresh() {
 // Refresh all: this computer's copy of the session, or the iPhone's app (asked now; it starts the run with sign.start {all}).
 void IosSign::refreshAll(bool read) { // read: it waited for the vault
   const std::string u = udid();
+  if (read && keep() && !js::truthy(h_.cfg()["keptFacts"])) saveFacts(); // also when the iPhone's own run came first meanwhile
   if (run_ || !info_) return;
   if (read || factsOf(u).kind() == Json::Object) {
     if (ready(failHere("kept")).empty() || !haveKept([this] { refreshAll(true); })) return;
