@@ -120,7 +120,7 @@ const SCENES = {
   async busy(s) { // the only one is busy; of two, the ones told so
     const a = await s.host('a'), b = await s.host('b');
     s.begin({ files: { [s.list]: [s.of(a), s.of(b)] } }); s.op('start');
-    const x = await a.welcome(), y = await b.welcome(); await s.said('welcome', 'a'); await s.said('welcome', 'b');
+    const x = await a.welcome(); await s.said('welcome', 'a'); const y = await b.welcome(); await s.said('welcome', 'b'); // one after the other: they may come in either order
     const count = async (what) => { const was = [x, y].map((w) => w.pings.length); await sleep(3300); s.note([what, ...[x, y].map((w, k) => (w.pings.length - was[k] > 1 ? 'often' : 'seldom'))]); };
     await count('both idle'); s.op('busy', { id: 'a', on: true }); await count('one busy');
     s.op('busy', { id: 'a', on: null }); s.op('forget', { id: 'b' }); await s.said('remove', 'b'); await count('one left');
