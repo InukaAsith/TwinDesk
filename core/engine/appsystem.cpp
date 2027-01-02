@@ -114,12 +114,12 @@ void AppSystem::start() {
 
 Json AppSystem::trayIcon() {
   Json m{{"id", tray_}, {"icon", image(icon_)}};
-  if (kMac) m.set("icon2", image("trayTemplate@2x.png")), m.set("template", true);
+  if (kMac) m.set("icon2", image(icon_.substr(0, icon_.size() - 4) + "@2x.png")), m.set("template", icon_ == "trayTemplate.png");
   return m;
 }
 
 void AppSystem::icon() {
-  const std::string &style = p_.settings()["ui"]["tray"].s(), file = kWin ? tray::icon(style, light_, connected_) : kMac ? "trayTemplate.png" : style == "plain" ? "tray-plain.png" : "tray.png";
+  const std::string &style = p_.settings()["ui"]["tray"].s(), file = kWin ? tray::icon(style, light_, connected_) : style == "plain" ? (kMac ? "trayTemplate.png" : "tray-plain.png") : "tray.png";
   if (file == icon_) return;
   icon_ = file;
   if (tray_) p_.window.send("tray.icon", trayIcon());

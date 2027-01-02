@@ -16,6 +16,10 @@ on:
         description: Only the Windows files; the Mac's and the phones' stay as they are.
         type: boolean
         default: false
+      mac_only:
+        description: Only the Mac's files; the others stay as they are.
+        type: boolean
+        default: false
       android_only:
         description: Only the Android files; the others stay as they are.
         type: boolean
@@ -32,7 +36,7 @@ env:
   OLD: v3.6.5
 jobs:
   windows:
-    if: ${{ !inputs.arm_from && !inputs.android_only }}
+    if: ${{ !inputs.arm_from && !inputs.android_only && !inputs.mac_only }}
     runs-on: windows-2022
     timeout-minutes: 75
     steps:
@@ -161,7 +165,7 @@ jobs:
           core/shell/test/installer.ps1 (Resolve-Path "new/TwinDesk-FullKVM-Setup-$env:VERSION.exe") (Resolve-Path "old/TwinDesk-FullKVM-Setup-$v.exe") $env:VERSION
           core/shell/test/installer-pro.ps1 (Resolve-Path "new/TwinDesk-FullKVM-Setup-$env:VERSION.exe") (Resolve-Path "old/TwinDesk-FullKVM-Setup-$v.exe")
   android:
-    if: ${{ !inputs.arm_from && !inputs.windows_only }}
+    if: ${{ !inputs.arm_from && !inputs.windows_only && !inputs.mac_only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
