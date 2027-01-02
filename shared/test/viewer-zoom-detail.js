@@ -9,7 +9,7 @@ function fixture(touch = 'direct', touchpadZoom = false) {
   let now = 10000, timerId = 0;
   const video = { videoWidth: 1920, videoHeight: 1080, style: {}, play: async () => {}, requestVideoFrameCallback: fn => videoFrames.push(fn), addEventListener(k, fn) { videoEvents.set(k, fn); } };
   const ctx = { setTransform() {}, clearRect() {} };
-  const nodes = { video, audio: {}, overlay: { classList: { toggle() {} } }, kbd: { value: '', addEventListener() {}, blur() {}, focus() {} } };
+  const nodes = { video, by: { hidden: true, firstChild: {}, classList: { toggle() {} } }, audio: {}, overlay: { classList: { toggle() {} } }, kbd: { value: '', addEventListener() {}, blur() {}, focus() {} } };
   const window = { innerWidth: 1000, innerHeight: 800, devicePixelRatio: 1,
     addEventListener(k, fn) { events.set(k, fn); },
     TD: { send: (m) => sent.push(JSON.parse(m)), ready() {}, playing() {}, videoState: (generation, session, playing, w, h) => videoStates.push({ generation, session, playing, w, h }), haptic() {},
