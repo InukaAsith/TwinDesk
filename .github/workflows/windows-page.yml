@@ -1,0 +1,29 @@
+name: Windows, the installed window
+
+# A published installer, put in over an older one as people do: does its window show its page? Its picture and logs are in the job's log.
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: The release, required: true, default: v4.0.0 }
+      old: { description: The one before, required: true, default: v3.6.5 }
+
+permissions:
+  contents: read
+
+jobs:
+  page:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022, windows-11-arm]
+        how: [over, fresh]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}', TAG: '${{ inputs.tag }}', OLD: '${{ inputs.old }}', HOW: '${{ matrix.how }}' }
+        run: |
+          $r = $env:GITHUB_REPOSITORY; $v = $env:TAG.TrimStart('v'); $o = $env:OLD.TrimStart('v'); $arm = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { '-arm64' } else { '' }
+          gh release download $env:TAG -R $r -p "TwinDesk-Setup-$v$arm.exe"; gh release download $env:OLD -R $r -p "TwinDesk-Setup-$o$arm.exe"
+          ./core/shell/test/installed-page.ps1 "TwinDesk-Setup-$v$arm.exe" $(if ($env:HOW -eq 'over') { "TwinDesk-Setup-$o$arm.exe" } else { '' })
