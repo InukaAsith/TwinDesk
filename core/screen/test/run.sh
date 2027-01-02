@@ -17,7 +17,7 @@ else
   $cc test/penx11.cpp -o out/penx11-test -lX11 -lXi -lXtst -pthread
   $cc test/pace.cpp -o out/pace-test
   # A phone's own screen, from a phone that isn't there.
-  (cd ../engine && $cc -I../tdstream/include ../screen/test/take.cpp nativescreen.cpp phonetake.cpp phoneinput.cpp loop.cpp child.cpp ../tdstream/target/release/libtdstream.a -o ../screen/out/take-test -lssl -lcrypto -ldl -lpthread -lm)
+  (cd ../engine && $cc -I../tdstream/include ../screen/test/take.cpp ownscreen.cpp phonetake.cpp phoneinput.cpp loop.cpp child.cpp ../tdstream/target/release/libtdstream.a -o ../screen/out/take-test -lssl -lcrypto -ldl -lpthread -lm)
   $cc test/settle.cpp -o out/settle-test
   # The Android viewer against a decoder that isn't there.
   $cc -Itest/ndk -I../tdstream/include $(for d in "${JAVA_HOME:-/usr/lib/jvm/default-java}" /usr/lib/jvm/*; do [ ! -e "$d/include/jni.h" ] || { echo "-isystem $d/include -isystem $d/include/linux"; break; }; done) -DVIEW='"../android/view.cpp"' test/androidview.cpp ../tdstream/target/release/libtdstream.a -o out/androidview-test -pthread

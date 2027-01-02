@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-#include "nativescreen.h"
+#include "ownscreen.h"
 #include "js.h"
 #include <algorithm>
 #include <cmath>
@@ -17,27 +17,27 @@ double num(const Json &v) {
 bool phone(const std::string &os) { return os == "android" || os == "ios"; }
 } // namespace
 
-Mirrored *NativeScreens::find(const std::string &secret) const {
+Mirrored *OwnScreens::find(const std::string &secret) const {
   for (Mirrored *s : live_) if (s->secret_ == secret && !s->closed_) return s;
   return nullptr;
 }
-void NativeScreens::state(const Json &m) { // the one it's for, or the newest
+void OwnScreens::state(const Json &m) { // the one it's for, or the newest
   Mirrored *s = m["key"].kind() == Json::String ? find(m["key"].s()) : nullptr;
   if (!s && !live_.empty()) s = live_.back();
   if (s) s->state(m);
 }
-void NativeScreens::closeAll(const std::string &why) {
+void OwnScreens::closeAll(const std::string &why) {
   for (Mirrored *s : std::list<Mirrored *>(live_))
     if (std::find(live_.begin(), live_.end(), s) != live_.end()) s->shut({why, "", Json()});
 }
 
-NativeScreen::NativeScreen(Clock &clock, NativeScreens &all, Options o, Hooks h, std::string secret)
+OwnScreen::OwnScreen(Clock &clock, OwnScreens &all, Options o, Hooks h, std::string secret)
     : Mirrored(all, std::move(secret)), clock_(clock), o_(o), h_(std::move(h)), input_(clock, [this](const Json &m) { tell(m); }) {}
-NativeScreen::~NativeScreen() {
+OwnScreen::~OwnScreen() {
   if (timer_) clock_.cancel(timer_);
 }
 
-void NativeScreen::start(std::function<void(const Scrcpy::Why *)> done) {
+void OwnScreen::start(std::function<void(const Scrcpy::Why *)> done) {
   const auto refuse = [&](const char *key) {
     const Scrcpy::Why w{key, key, Json()};
     done(&w);
@@ -58,7 +58,7 @@ void NativeScreen::start(std::function<void(const Scrcpy::Why *)> done) {
   h_.send(m);
 }
 
-void NativeScreen::fail(const std::string &key) {
+void OwnScreen::fail(const std::string &key) {
   const Scrcpy::Why w{key, key, Json()};
   const auto done = std::exchange(done_, nullptr);
   const std::weak_ptr<bool> alive = alive_;
@@ -66,7 +66,7 @@ void NativeScreen::fail(const std::string &key) {
   if (done && !alive.expired()) done(&w);
 }
 
-void NativeScreen::state(const Json &m) {
+void OwnScreen::state(const Json &m) {
   if (closed_) return;
   if (num(m["sw"]) > 0 && num(m["sh"]) > 0) screenW_ = num(m["sw"]), screenH_ = num(m["sh"]);
   const bool on = js::truthy(m["on"]);
@@ -84,7 +84,7 @@ void NativeScreen::state(const Json &m) {
 }
 
 // Each start of the phone's has a key of its own; a turned phone says the same one again.
-void NativeScreen::take(const Json &from) {
+void OwnScreen::take(const Json &from) {
   const std::string &key = from["key"].s();
   const int port = from["port"].i();
   if (!h_.take || port <= 0 || port > 65535 || key.size() != 64 || key == taken_) return;
@@ -106,7 +106,7 @@ void NativeScreen::take(const Json &from) {
 }
 
 // Both ways (phoneinput.h, PhoneLine). Numbered from the first one on that a line may bring.
-void NativeScreen::tell(Json m) {
+void OwnScreen::tell(Json m) {
   if (!told_) return h_.send(m);
   m.set("no", int64_t(told_++)), m.set("for", secret_);
   const std::string text = m.text();
@@ -114,7 +114,7 @@ void NativeScreen::tell(Json m) {
   h_.send(m);
 }
 
-void NativeScreen::stop() {
+void OwnScreen::stop() {
   if (!closed_) {
     const auto c = h_.peer();
     if (c && phone(c->os)) h_.send(Json{{"t", "phone.mirror.want"}, {"on", false}, {"key", secret_}});
@@ -123,7 +123,7 @@ void NativeScreen::stop() {
   if (done_) clock_.after(0, [done = std::exchange(done_, nullptr)] {}); // never answered then; it may be all that keeps this
 }
 
-void NativeScreen::shut(const Scrcpy::Why &w) {
+void OwnScreen::shut(const Scrcpy::Why &w) {
   if (std::exchange(closed_, true)) return;
   if (timer_) clock_.cancel(std::exchange(timer_, 0));
   over();
@@ -156,24 +156,24 @@ Mirrored::~Mirrored() { over(); }
 
 // ---- input ----
 
-NativeScreen::At NativeScreen::at(double x, double y, double w, double h) const {
+OwnScreen::At OwnScreen::at(double x, double y, double w, double h) const {
   const double sw = screenW_ ? screenW_ : width_ ? width_ : w, sh = screenH_ ? screenH_ : height_ ? height_ : h;
   return {x * sw / std::max(1.0, w), y * sh / std::max(1.0, h), sw, sh};
 }
-void NativeScreen::touch(int action, int64_t pointer, double x, double y, double w, double h, double, int, int) {
+void OwnScreen::touch(int action, int64_t pointer, double x, double y, double w, double h, double, int, int) {
   if (pointer > 0) return; // a second finger (pinch): Accessibility plays one
   mouse(action, x, y, w, h, 1, action == android::Up ? 0 : 1);
 }
-void NativeScreen::mouse(int action, double x, double y, double w, double h, int, int buttons) {
+void OwnScreen::mouse(int action, double x, double y, double w, double h, int, int buttons) {
   if (action == android::HoverMove || action == android::HoverExit) return;
   const At p = at(x, y, w, h);
   input_.mouse(action, p.x, p.y, p.w, p.h, action == android::Move ? 0 : 1, buttons);
 }
-void NativeScreen::scroll(double x, double y, double w, double h, double hs, double vs, int) {
+void OwnScreen::scroll(double x, double y, double w, double h, double hs, double vs, int) {
   const At p = at(x, y, w, h);
   input_.scroll(p.x, p.y, p.w, p.h, hs, vs);
 }
-void NativeScreen::simple(Scrcpy::Simple what) {
+void OwnScreen::simple(Scrcpy::Simple what) {
   if (what == Scrcpy::ResetVideo) h_.send(Json{{"t", "phone.mirror.want"}, {"on", true}, {"key", secret_}, {"sync", true}});
   else if (what == Scrcpy::ExpandNotifications) tap(kNotification);
 }

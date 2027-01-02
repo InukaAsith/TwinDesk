@@ -48,7 +48,7 @@ public:
     std::function<void(const std::string &)> log;
     std::function<void(const std::string &)> line; // its server said it
     std::vector<std::string> relays; // where the relay's jar may be
-    // own: its picture over TdStream, as NativeScreen's take. host: the phone's address, for a serial that doesn't tell it. May be missing.
+    // own: its picture over TdStream, as OwnScreen's take. host: the phone's address, for a serial that doesn't tell it. May be missing.
     std::function<std::shared_ptr<PhoneLine>(const std::string &host, int port, const std::string &key, std::function<void(std::string_view)> bytes, std::function<void()> gone)> take;
     // own: its sound by the sound lane too (docs/protocol.md), played there for as long as what comes back lives. May be missing.
     std::function<std::shared_ptr<void>(const std::string &host, int port, int ms, const std::string &key)> sound;

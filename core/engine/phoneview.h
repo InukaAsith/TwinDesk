@@ -39,7 +39,7 @@ public:
   virtual void send(const std::string &what, const Json &m) = 0; // opts, status, size, netaudio
 };
 
-// What a window shows: a Scrcpy, a NativeScreen, an iPhone on a cable, a phone through another computer.
+// What a window shows: a Scrcpy, a OwnScreen, an iPhone on a cable, a phone through another computer.
 class PhoneShow : public PhoneControl {
 public:
   virtual void start(std::function<void(const Scrcpy::Why *error)> done) = 0; // never inside the call; an error too when it's stopped before

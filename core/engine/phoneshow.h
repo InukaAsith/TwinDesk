@@ -2,7 +2,7 @@
 // What a phone's window shows, from the real ones: a scrcpy session, or the phone's own screen without wireless debugging. Frames and sound
 // go straight to who draws and plays them, not through PhoneViews.
 #pragma once
-#include "nativescreen.h"
+#include "ownscreen.h"
 #include "phoneview.h"
 #include <thread>
 
@@ -133,7 +133,7 @@ private:
 class NativeShow final : public PhoneShow {
 public:
   // h: its peer, send and airplay; the rest is made here.
-  NativeShow(Clock &clock, NativeScreens &all, const PhoneViews::Want &want, PhoneViews::ShowHooks its, ShowTo to, NativeScreen::Hooks h);
+  NativeShow(Clock &clock, OwnScreens &all, const PhoneViews::Want &want, PhoneViews::ShowHooks its, ShowTo to, OwnScreen::Hooks h);
 
   void start(std::function<void(const Scrcpy::Why *)> done) override;
   void stop() override { s_.stop(); }
@@ -152,7 +152,7 @@ public:
 
 private:
   Clock &clock_;
-  NativeScreen s_;
+  OwnScreen s_;
 };
 
 } // namespace td

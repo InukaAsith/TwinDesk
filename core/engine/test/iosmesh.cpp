@@ -77,7 +77,7 @@ struct World {
   std::map<int, std::function<void(bool, const std::string &)>> listing;
   std::map<int, IosLinks::Linked> asking;
   std::map<int, std::function<void(const std::string &)>> getting;
-  NativeScreens all;
+  OwnScreens all;
   std::unique_ptr<IosUsb> usb;
   std::unique_ptr<AndroidRelay> android;
   std::unique_ptr<IosMesh> ios;
@@ -135,7 +135,7 @@ struct World {
       return std::shared_ptr<void>(h.get(), [h, id = https](void *) { if (h->picture && !h->ended && !std::exchange(h->gone, true)) say({"cut", id}); h->gone = true; });
     };
     net.post = [ask, this](const RelayMesh::Way &w, const std::string &key, std::function<void(bool)> over) -> std::shared_ptr<RelayNet::Out> {
-      const auto h = ask("POST", w, NativeScreens::kPath, key);
+      const auto h = ask("POST", w, OwnScreens::kPath, key);
       h->over = std::move(over);
       return std::make_shared<Out>(https, h);
     };
@@ -361,7 +361,7 @@ int serve() { // a ScreenHost on a port of its own, plain: a phone that shows 30
   RelayMesh mesh;
   mesh.send = [](const std::string &, const Json &m) { return std::cout << m.text() << std::endl, true; }, mesh.log = [](const std::string &) {}, mesh.session = [](const std::string &) { return std::nullopt; };
   RelayNet net;
-  NativeScreens all;
+  OwnScreens all;
   int ended = 0;
   {
     ScreenHost host(loop, all, mesh, net);

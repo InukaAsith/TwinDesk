@@ -13,7 +13,7 @@ namespace td {
 class Mirrored;
 
 // Those that wait for their picture or take it: who an HTTPS request or phone.mirror.state is for.
-class NativeScreens {
+class OwnScreens {
 public:
   static constexpr const char *kPath = "/twindesk/mirror", *kHeader = "x-twindesk-mirror";
   Mirrored *find(const std::string &secret) const; // the header's. null: 403
@@ -25,7 +25,7 @@ private:
   std::list<Mirrored *> live_;
 };
 
-// A screen whose picture comes as the body of an HTTPS request with its secret: a NativeScreen, or a phone's through another computer.
+// A screen whose picture comes as the body of an HTTPS request with its secret: a OwnScreen, or a phone's through another computer.
 class Mirrored {
 public:
   const std::string &secret() const { return secret_; }
@@ -35,8 +35,8 @@ public:
   void end(int stream) { if (stream == stream_) stream_ = 0, drop_ = nullptr; }
 
 protected:
-  friend class NativeScreens;
-  Mirrored(NativeScreens &all, std::string secret) : all_(all), secret_(std::move(secret)) {}
+  friend class OwnScreens;
+  Mirrored(OwnScreens &all, std::string secret) : all_(all), secret_(std::move(secret)) {}
   virtual ~Mirrored();
   Mirrored(const Mirrored &) = delete;
   Mirrored &operator=(const Mirrored &) = delete;
@@ -46,7 +46,7 @@ protected:
   virtual void framed(Scrcpy::Frame &&f) = 0;
   void live() { all_.live_.push_back(this); }
   void over(); // nothing comes any more
-  NativeScreens &all_;
+  OwnScreens &all_;
   const std::string secret_;
   bool closed_ = false;
 
@@ -57,7 +57,7 @@ private:
   std::shared_ptr<bool> here_ = std::make_shared<bool>(true);
 };
 
-class NativeScreen final : public PhoneControl, public Mirrored {
+class OwnScreen final : public PhoneControl, public Mirrored {
 public:
   struct Options {
     int maxSize = 0, videoBitRate = 0, maxFps = 0;
@@ -79,10 +79,10 @@ public:
     // returned. Not set: only the request.
     std::function<std::shared_ptr<PhoneLine>(int port, const std::string &key, std::function<void(std::string_view)> bytes, std::function<void()> gone)> take;
   };
-  NativeScreen(Clock &clock, NativeScreens &all, Options o, Hooks h, std::string secret); // secret: 32 random hex digits
-  ~NativeScreen() override;
-  NativeScreen(const NativeScreen &) = delete;
-  NativeScreen &operator=(const NativeScreen &) = delete;
+  OwnScreen(Clock &clock, OwnScreens &all, Options o, Hooks h, std::string secret); // secret: 32 random hex digits
+  ~OwnScreen() override;
+  OwnScreen(const OwnScreen &) = delete;
+  OwnScreen &operator=(const OwnScreen &) = delete;
 
   void start(std::function<void(const Scrcpy::Why *error)> done); // may be answered inside the call; after closed when it fails
   void state(const Json &m) override; // phone.mirror.state

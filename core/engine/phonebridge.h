@@ -93,7 +93,7 @@ public:
     std::function<void(const std::string &)> log;
     // The windows. No `views`: they aren't there yet.
     std::function<Views()> views;
-    std::function<void()> closeViews, closeScreens, releasePanel;  // closeScreens: NativeScreen's; releasePanel: the Mac's
+    std::function<void()> closeViews, closeScreens, releasePanel;  // closeScreens: OwnScreen's; releasePanel: the Mac's
     std::function<void(bool)> sound, netSound;
     std::function<void(bool, const std::string &out)> mic, netMic;
     std::function<void(const Json &)> netLane; // its sound by the sound lane: {port, key, ms}; null: not, or no more. Said again and again. May be missing

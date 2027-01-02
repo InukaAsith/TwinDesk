@@ -718,10 +718,10 @@ std::shared_ptr<PhoneShow> AppAndroid::show(int id, const PhoneViews::Want &w, P
     ShowTo t;
     t.log = p_.log;
     t.video = [picture, &on = *shared_->shows](Scrcpy::Frame &&f) { on.post([picture, f = std::make_shared<Scrcpy::Frame>(std::move(f))] { picture(std::move(*f)); }); };
-    NativeScreen::Hooks n;
-    n.peer = [this]() -> std::optional<NativeScreen::Peer> {
+    OwnScreen::Hooks n;
+    n.peer = [this]() -> std::optional<OwnScreen::Peer> {
       const auto p = p_.peer();
-      return p ? std::make_optional(NativeScreen::Peer{p->os, p->ble}) : std::nullopt;
+      return p ? std::make_optional(OwnScreen::Peer{p->os, p->ble}) : std::nullopt;
     };
     n.send = p_.tell;
     // On the cable the phone is at 127.0.0.1, which carries no UDP.
@@ -892,14 +892,14 @@ void AppAndroid::notified(const Json &m) {
 }
 
 bool AppAndroid::asked(const HttpServer::AskedPtr &a) const {
-  const std::string *key = a->request.header(NativeScreens::kHeader);
-  return a->request.path == NativeScreens::kPath && key && natives_.find(*key);
+  const std::string *key = a->request.header(OwnScreens::kHeader);
+  return a->request.path == OwnScreens::kPath && key && natives_.find(*key);
 }
 // The phone's own capture: a POST that goes on as long as its picture does.
 bool AppAndroid::request(const HttpServer::AskedPtr &a) { return pictures(natives_, a, alive_); }
-bool AppAndroid::pictures(NativeScreens &all, const HttpServer::AskedPtr &a, const std::shared_ptr<bool> &alive) {
-  if (a->request.path != NativeScreens::kPath) return false;
-  const std::string *key = a->request.header(NativeScreens::kHeader);
+bool AppAndroid::pictures(OwnScreens &all, const HttpServer::AskedPtr &a, const std::shared_ptr<bool> &alive) {
+  if (a->request.path != OwnScreens::kPath) return false;
+  const std::string *key = a->request.header(OwnScreens::kHeader);
   Mirrored *const s = a->request.method == "POST" && key ? all.find(*key) : nullptr;
   if (!s) return a->answer(403), true;
   a->idle(60000);

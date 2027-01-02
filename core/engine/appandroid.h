@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // An Android phone in TwinDesk without Node.js: wireless debugging (adb.h, phonebridge.h), its screen, apps, camera and sound in windows
 // (phoneview.h, today's page in the shell's window), the mouse and keyboard on it (phonekvm.h, on input's thread), its screen without
-// wireless debugging (nativescreen.h), and what it says of itself. An iPhone's screen and microphone go through it too.
+// wireless debugging (ownscreen.h), and what it says of itself. An iPhone's screen and microphone go through it too.
 #pragma once
 #include "androidfull.h"
 #include "appphone.h"
@@ -83,7 +83,7 @@ public:
   void vcam(); // it's ready, or not any more
   void chose(const Json &partial, bool shown = true); // … by the phone's own pages; shown: it's this one they're about
   bool request(const HttpServer::AskedPtr &a); // a phone's own screen comes this way
-  static bool pictures(NativeScreens &all, const HttpServer::AskedPtr &a, const std::shared_ptr<bool> &alive); // … or another computer's phone's; alive: `all` is
+  static bool pictures(OwnScreens &all, const HttpServer::AskedPtr &a, const std::shared_ptr<bool> &alive); // … or another computer's phone's; alive: `all` is
   bool asked(const HttpServer::AskedPtr &a) const; // … and it's this one's
 
   bool call(const std::string &name, const Json &args); // what the page asks for
@@ -151,7 +151,7 @@ private:
   const std::shared_ptr<Shared> shared_;
   Adb *const adb_;
   AdbUse *const use_;
-  NativeScreens natives_;
+  OwnScreens natives_;
   std::unique_ptr<PhoneKey> finger_; // Windows Hello opens it
   std::unique_ptr<PhoneBridge> bridge_;
   void soundLane(const Json &m);

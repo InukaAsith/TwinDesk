@@ -119,8 +119,8 @@ bool AppCable::message(const Json &m, const AppPeer &from) {
 }
 bool AppCable::request(const HttpServer::AskedPtr &a) {
   if (!host_) return false;
-  const std::string *key = a->request.header(NativeScreens::kHeader);
-  if (a->request.path == NativeScreens::kPath && key && screens_.find(*key)) return AppAndroid::pictures(screens_, a, alive_);
+  const std::string *key = a->request.header(OwnScreens::kHeader);
+  if (a->request.path == OwnScreens::kPath && key && screens_.find(*key)) return AppAndroid::pictures(screens_, a, alive_);
   return host_->request(a);
 }
 

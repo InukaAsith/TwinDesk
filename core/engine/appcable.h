@@ -79,7 +79,7 @@ private:
   // Several devices.
   RelayMesh mesh_;
   RelayNet ways_;
-  NativeScreens screens_; // those that come from the others
+  OwnScreens screens_; // those that come from the others
   std::map<int, std::unique_ptr<Fetch>> fetches_;
   int fetched_ = 0;
   std::unique_ptr<InOrder> disk_; // Apple's image: hundreds of kilobytes hashed, kept apart
