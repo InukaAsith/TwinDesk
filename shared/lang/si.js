@@ -4844,4 +4844,7 @@
   "TwinDesk, new": "TwinDesk, නව",
   "Sent by": "යවන්නේ",
   "TwinDesk sends the picture over UDP on Wi-Fi: less delay when the network is busy. Needs TwinDesk on the phone. Where it can’t, scrcpy takes over. For windows opened from now on.": "TwinDesk Wi-Fi හරහා UDP මඟින් පින්තූරය යවයි: ජාලය කාර්යබහුල විට ප්‍රමාදය අඩුය. දුරකථනයේ TwinDesk අවශ්‍යයි. එයට නොහැකි තැන scrcpy භාර ගනී. මෙතැන් සිට විවෘත කරන කවුළු සඳහා.",
+  "Phones and tablets": "දුරකථන සහ ටැබ්ලට්",
+  "May open a terminal on this computer": "මෙම පරිගණකයේ ටර්මිනලයක් විවෘත කළ හැක",
+  "In TwinDesk on the phone, open Terminal. This computer asks once whether it may.": "දුරකථනයේ TwinDesk තුළ ටර්මිනලය විවෘත කරන්න. ඊට ඉඩ තිබේදැයි මෙම පරිගණකය එක් වරක් විමසයි.",
 });

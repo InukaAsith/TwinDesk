@@ -179,10 +179,17 @@ namespace MacShare
             try
             {
                 GC.KeepAlive(Console.In); GC.KeepAlive(Console.Out); GC.KeepAlive(Console.Error);
-                if (Native.GetConsoleProcessList(new uint[2], 2) == 1) Native.FreeConsole();
+                if (Native.GetConsoleProcessList(new uint[2], 2) != 1) return;
+                // What goes to the console itself (TwinDesk 4 gives us no pipe for errors) has nowhere to go without it: a line
+                // written there would throw, in the middle of a crossing for one ("[cursor] hidden").
+                if (!Piped(-12 /* STD_ERROR_HANDLE */)) Console.SetError(TextWriter.Null);
+                if (!Piped(-11 /* STD_OUTPUT_HANDLE */)) Console.SetOut(TextWriter.Null);
+                Native.FreeConsole();
             }
             catch (Exception) { /* it stays */ }
         }
+
+        static bool Piped(int which) { uint type = Native.GetFileType(Native.GetStdHandle(which)) & 0x7fff; return type == 1 /* FILE_TYPE_DISK */ || type == 3 /* FILE_TYPE_PIPE */; }
 
         static int CursorGuard(string pidText)
         {

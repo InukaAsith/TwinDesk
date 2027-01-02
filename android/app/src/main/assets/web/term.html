@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Terminal</title>
+  <link rel="stylesheet" href="xterm.css">
+  <link rel="stylesheet" href="term.css">
+</head>
+<body>
+  <header id="top">
+    <div id="tabs" role="tablist"></div>
+    <button id="b-new" class="ic" aria-label="New terminal"></button>
+    <span class="gap"></span>
+    <button id="b-kbd" class="ic" aria-label="Keyboard"></button>
+    <button id="b-full" class="ic" aria-label="Full screen"></button>
+    <button id="b-more" class="ic" aria-label="More"></button>
+  </header>
+  <main id="room" dir="ltr">
+    <div id="terms"></div>
+    <!-- What the phone's keyboard types into: read by what changed in it (term.js, typed). -->
+    <textarea id="in" aria-label="Terminal" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="enter"></textarea>
+    <div id="chip" hidden><button id="b-copy" data-i18n>Copy</button><button id="b-paste2" data-i18n>Paste</button></div>
+  </main>
+  <div id="say" hidden><div id="say-icon"></div><h2 id="say-title"></h2><p id="say-text"></p><button id="say-do" hidden></button></div>
+  <footer id="bar" dir="ltr"></footer>
+  <div id="menu" hidden></div>
+  <div id="toast" hidden></div>
+  <script src="xterm.js"></script>
+  <script src="term.js"></script>
+</body>
+</html>

@@ -4852,4 +4852,7 @@
   "TwinDesk, new": "TwinDesk, חדש",
   "Sent by": "נשלח על ידי",
   "TwinDesk sends the picture over UDP on Wi-Fi: less delay when the network is busy. Needs TwinDesk on the phone. Where it can’t, scrcpy takes over. For windows opened from now on.": "TwinDesk שולח את התמונה ב-UDP דרך ה-Wi-Fi: פחות השהיה כשהרשת עמוסה. דורש TwinDesk בטלפון. היכן שאינו יכול, scrcpy מחליף אותו. לחלונות שייפתחו מעכשיו.",
+  "Phones and tablets": "טלפונים וטאבלטים",
+  "May open a terminal on this computer": "רשאי לפתוח מסוף במחשב הזה",
+  "In TwinDesk on the phone, open Terminal. This computer asks once whether it may.": "ב־TwinDesk בטלפון, יש לפתוח את המסוף. המחשב הזה שואל פעם אחת אם מותר.",
 });

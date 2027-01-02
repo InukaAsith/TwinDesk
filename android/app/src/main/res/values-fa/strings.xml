@@ -9,6 +9,7 @@
     <string name="input_service_desc">به کامپیوتری که در TwinDesk جفت کرده‌اید اجازه می‌دهد هنگام در دسترس نبودن اشکال‌زدایی بی‌سیم (مثلاً از طریق Bluetooth) با ماوس و صفحه‌کلید خود روی این گوشی کلیک کند، اسکرول کند و تایپ کند. TwinDesk فقط دستوراتی را که آن کامپیوتر هنگام اشتراک‌گذاری نشانگر می‌فرستد اجرا می‌کند و صفحه شما را نمی‌خواند. تنها استثنا، فقط در صورتی که خودتان آن را روشن کنید: برای باز کردن قفل این گوشی از کامپیوتر، به دنبال صفحه‌کلید PIN در صفحه قفل یا قفل برنامه می‌گردد و رمز قفل شما را آنجا وارد می‌کند.</string>
     <string name="label_screen">صفحه Mac</string>
     <string name="label_remote">کنترل از راه دور</string>
+    <string name="label_terminal">ترمینال</string>
     <string name="label_deck">Deck</string>
     <string name="label_send">ارسال به کامپیوتر</string>
     <string name="label_copy">کپی به کامپیوتر</string>
