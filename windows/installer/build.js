@@ -24,7 +24,8 @@ const ROOT = path.join(WIN, '..');
 const STAGE = path.join(WIN, 'dist', 'stage');
 const pkg = require(path.join(WIN, 'package.json'));
 // `release`: TwinDesk 4 as the installer everybody gets: this app with the native window and engine in place of Electron and
-// Node.js, in the same installer (the same id, folder and rules), so it goes over the one that's installed. x64 only.
+// Node.js, in the same installer (the same id, folder and rules), so it goes over the one that's installed.
+// The programs are x64, on ARM too (Windows 11 runs them); what loads into Windows itself is there for both.
 const RELEASE = process.argv.includes('release');
 const VERSION = process.env.TWINDESK_VERSION || pkg.version;
 const electronVersion = process.argv.includes('native') || RELEASE ? '' : require(path.join(WIN, 'node_modules', 'electron', 'package.json')).version;
@@ -338,7 +339,7 @@ function packRelease() {
   const web = path.join(WIN, 'dist', 'MicrosoftEdgeWebview2Setup.exe');
   if (!fs.existsSync(web)) throw new Error('Needs ' + web + ' (https://go.microsoft.com/fwlink/p/?LinkId=2124703)');
   fs.copyFileSync(web, path.join(app, 'windows', 'MicrosoftEdgeWebview2Setup.exe'));
-  return pack('x64', out);
+  return (async () => { for (const a of ARCHS) await (PORTABLE ? packPortable(a, out) : pack(a, out)); })();
 }
 
 function packNative() {
@@ -366,18 +367,20 @@ function packNative() {
   console.log('Done: ' + out);
 }
 
-async function packPortable(arch) {
-  const name = 'TwinDesk-Portable-' + pkg.version + (arch === 'x64' ? '' : '-' + arch) + '.exe';
+async function packPortable(arch, prepackaged) {
+  const name = 'TwinDesk-Portable-' + VERSION + (arch === 'x64' ? '' : '-' + arch) + '.exe';
   console.log('Packaging TwinDesk Portable for ' + arch + '…');
   await builder.build({
     targets: builder.Platform.WINDOWS.createTarget('portable', builder.Arch[arch]),
     projectDir: WIN,
+    ...(prepackaged ? { prepackaged } : {}),
     config: {
       appId: 'org.macshare.windows',
       productName: 'TwinDesk',
       copyright: 'Copyright (C) 2026 inukaasith',
-      electronVersion,
-      directories: { app: STAGE, output: path.join(WIN, 'dist') },
+      electronVersion: electronVersion || '44.0.0',
+      ...(prepackaged ? { extraMetadata: { version: VERSION } } : {}),
+      directories: { app: prepackaged ? path.join(prepackaged, 'resources', 'app') : STAGE, output: path.join(WIN, 'dist') },
       asar: false,
       npmRebuild: false,
       win: { icon: path.join(__dirname, 'icon.ico'), executableName: 'TwinDesk', forceCodeSigning: Boolean(process.env.WIN_CSC_LINK) },
