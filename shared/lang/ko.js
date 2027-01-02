@@ -3,10 +3,12 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["ko"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "screen to screen": "화면에서 화면까지",
+  "lower latency than the leading alternative": "대표적인 대안보다 낮은 지연",
+  "1080p at 60 fps, measured on a stable test network.": "1080p 60fps, 안정적인 테스트 네트워크에서 측정.",
   "Fully native C++. New engine, new protocols. No Electron, no Node.js.": "완전한 네이티브 C++. 새 엔진, 새 프로토콜. Electron도 Node.js도 없습니다.",
   "lower latency": "더 낮은 지연",
   "less memory": "더 적은 메모리",
-  "smaller download": "더 작은 다운로드",
   "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).": "TwinDesk 3.4 대비. 지연: 포인터가 다음 화면으로 넘어가는 시간, 가장자리 저항 끔. 메모리: 트레이 상태, Linux (RSS).",
   "Encrypted UDP transport with forward error correction and no frame queue.": "순방향 오류 정정을 갖추고 프레임 대기열이 없는 암호화된 UDP 전송.",
   "Meet TwinDesk 4": "TwinDesk 4를 만나보세요",

@@ -3,10 +3,12 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["de"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "screen to screen": "von Bildschirm zu Bildschirm",
+  "lower latency than the leading alternative": "weniger Latenz als die führende Alternative",
+  "1080p at 60 fps, measured on a stable test network.": "1080p mit 60 fps, gemessen in einem stabilen Testnetz.",
   "Fully native C++. New engine, new protocols. No Electron, no Node.js.": "Vollständig natives C++. Neue Engine, neue Protokolle. Kein Electron, kein Node.js.",
   "lower latency": "weniger Latenz",
   "less memory": "weniger Speicher",
-  "smaller download": "kleinerer Download",
   "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).": "Verglichen mit TwinDesk 3.4. Latenz: Zeiger zum nächsten Bildschirm, Randwiderstand aus. Speicher: im Infobereich, Linux (RSS).",
   "Encrypted UDP transport with forward error correction and no frame queue.": "Verschlüsselter UDP-Transport mit Vorwärtsfehlerkorrektur und ohne Bildwarteschlange.",
   "Meet TwinDesk 4": "Das ist TwinDesk 4",

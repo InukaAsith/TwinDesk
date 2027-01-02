@@ -7,8 +7,8 @@ have doesn't use it yet.
 ## Rules
 
 - **Must be the fastest** on the same two devices, from capture to the shown picture. Until that is measured,
-  nothing says it is. The intro's page (`shared/ui-welcome.js`) calls it the fastest all the same, the maintainer's choice: no other
-  product is named there and no time given, since the ones below are from one computer and a simulated network.
+  nothing says it is. The intro's page (`shared/ui-welcome.js`) calls it the fastest all the same, the maintainer's choice, with
+  the 16 ms below and how many times less that is than the best of the other one there, which it doesn't name.
 - **Its sign**, a play button over "Powered by", stands only where TdStream carries the picture: `UI.tdMark` in the app's pages, `sign` in
   `native/screen/overlay.cpp`, `#by` in `phoneview.html` and the phones' `viewer.html`.
 - **A choice:** Share screen gets *TdStream* or *WebRTC*. Browsers always use WebRTC.

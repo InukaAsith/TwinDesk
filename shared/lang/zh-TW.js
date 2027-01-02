@@ -3,10 +3,12 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["zh-TW"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "screen to screen": "螢幕到螢幕",
+  "lower latency than the leading alternative": "延遲低於領先的同類方案",
+  "1080p at 60 fps, measured on a stable test network.": "1080p 60 fps，在穩定的測試網路中測得。",
   "Fully native C++. New engine, new protocols. No Electron, no Node.js.": "完全原生的 C++。全新引擎，全新協定。沒有 Electron，沒有 Node.js。",
   "lower latency": "延遲更低",
   "less memory": "記憶體更少",
-  "smaller download": "下載更小",
   "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).": "與 TwinDesk 3.4 相比。延遲：指標到達下一個螢幕，邊緣阻力關閉。記憶體：在系統匣中，Linux (RSS)。",
   "Encrypted UDP transport with forward error correction and no frame queue.": "加密的 UDP 傳輸，具前向錯誤更正，沒有畫格佇列。",
   "Meet TwinDesk 4": "認識 TwinDesk 4",

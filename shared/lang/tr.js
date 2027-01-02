@@ -3,10 +3,12 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["tr"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "screen to screen": "ekrandan ekrana",
+  "lower latency than the leading alternative": "önde gelen alternatiften daha az gecikme",
+  "1080p at 60 fps, measured on a stable test network.": "60 fps’de 1080p, kararlı bir test ağında ölçüldü.",
   "Fully native C++. New engine, new protocols. No Electron, no Node.js.": "Tamamen yerel C++. Yeni motor, yeni protokoller. Electron yok, Node.js yok.",
   "lower latency": "daha az gecikme",
   "less memory": "daha az bellek",
-  "smaller download": "daha küçük indirme",
   "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).": "TwinDesk 3.4 ile karşılaştırma. Gecikme: imlecin sonraki ekrana geçişi, kenar direnci kapalı. Bellek: tepside, Linux (RSS).",
   "Encrypted UDP transport with forward error correction and no frame queue.": "İleri hata düzeltmeli, kare kuyruğu olmayan şifreli UDP aktarımı.",
   "Meet TwinDesk 4": "TwinDesk 4 ile tanışın",
