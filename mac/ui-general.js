@@ -87,6 +87,7 @@ UI.tab({
     const accentRow = UI.accentRow((v) => api.setLook(v));
     const logoRow = UI.logoRow((v) => api.setLook({ logo: v }));
     const brandRow = UI.brandRow((v) => api.setLook({ brand: v }));
+    const trayRow = UI.trayRow((v) => api.setLook({ tray: v === 'colour' ? v : '' }), true);
     // Its sections listed on the left, the one that is open beside them; Permissions first.
     // Advanced: how input travels (shared/inputlane.js). UDP (tdv2, the default): moves on their own
     // lane beside the session. TCP (tdv1): everything on the session. Read at startup, so Restart shows.
@@ -143,6 +144,7 @@ UI.tab({
         accentRow,
         logoRow,
         brandRow,
+        trayRow,
         UI.arrangeRow ? UI.arrangeRow() : null,
         UI.row(t('Show a popup when switching'), t('When the mouse and keyboard move between devices'), [hudSw]),
         ...(notices ? notices.rows : []), // New badges, Update reminders (shared/ui/ui-new.js)
@@ -182,6 +184,7 @@ UI.tab({
       accentRow.render(s.look);
       logoRow.render(s.look && s.look.logo);
       brandRow.render(s.look && s.look.brand);
+      trayRow.render(s.look && s.look.tray === 'colour' ? 'colour' : '');
       sections.spy();
       media.update(s);
       ports.update(s);

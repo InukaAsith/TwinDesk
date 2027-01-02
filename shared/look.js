@@ -30,8 +30,8 @@ const themeAccent = (v) => (typeof v === 'string' && /^[a-z0-9][a-z0-9-]{0,19}$/
 // settings.ui.backdrop: what is behind Aether, '' its gradient or 'solid' (plain dark or light surfaces with a touch of the
 // accent, as the Android app's).
 const backdrop = (v) => (v === 'solid' ? 'solid' : '');
-// settings.ui.tray: the tray icon, '' in colour or 'plain' (white, or black on a light taskbar).
-const tray = (v) => (v === 'plain' ? 'plain' : '');
+// settings.ui.tray: the tray icon, '' in colour or 'plain' (white, or black on a light taskbar). The Mac's: '' plain, as the menu bar's others, or 'colour'.
+const tray = (v) => (v === 'plain' || v === 'colour' ? v : '');
 
 // settings.ui.logo: TwinDesk's own icon, '' the one it comes with ('own'), 'glass' (3.6.5's Liquid Glass) or 'flat' (without a box, but in the Dock), 'first' (3.6.4's first) or 'classic', dark or light as the window is; or
 // 'glass-dark', 'classic-light'…: always that, on its box.

@@ -484,7 +484,7 @@ Json look(const Json &ui) { // look.js, and which page is open
     {"language", one(ui["language"], {"en", "zh-CN", "zh-TW", "ru", "tr", "pt-BR", "de", "es", "he", "pl", "pa", "it", "uk", "si", "id", "fr", "ar", "fa", "ko"}, "")},
     {"style", style.is("simple") || skin ? style.s() : Text("glass")}, {"theme", one(ui["theme"], {"light", "dark"}, "system")},
     {"accent", accent.size() == 7 && accent[0] == '#' && shape(accent.substr(1), 6, 6, hex) ? accent : ""}, {"themeAccent", prefixed(theme.s(), 0, 19, lowOrDigit, low) ? theme.s() : ""},
-    {"backdrop", one(ui["backdrop"], {"solid"}, "")}, {"tray", one(ui["tray"], {"plain"}, "")}, {"logo", known ? logo : ""}, {"brand", one(ui["brand"], {"bar"}, "")}};
+    {"backdrop", one(ui["backdrop"], {"solid"}, "")}, {"tray", one(ui["tray"], {"plain", "colour"}, "")}, {"logo", known ? logo : ""}, {"brand", one(ui["brand"], {"bar"}, "")}};
 }
 
 } // namespace

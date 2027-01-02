@@ -318,10 +318,12 @@
     return row;
   };
 
-  // The tray icon: in colour or plain.
-  UI.trayRow = (onChange) => {
-    const seg = UI.pictures([{ value: '', label: t('Colour'), pic: 'tray-colour' }, { value: 'plain', label: t('Plain'), pic: 'tray-plain' }], onChange, t('Tray icon'));
-    const row = UI.row(t('Tray icon'), t('Plain is white, or black on a light taskbar'), [seg.el]);
+  // The tray icon: in colour or plain. The Mac's, in its menu bar, is plain at first.
+  UI.trayRow = (onChange, mac) => {
+    const colour = { value: mac ? 'colour' : '', label: t('Colour'), pic: 'tray-colour' }, plain = { value: mac ? '' : 'plain', label: t('Plain'), pic: 'tray-plain' };
+    const title = mac ? t('Menu bar') : t('Tray icon');
+    const seg = UI.pictures(mac ? [plain, colour] : [colour, plain], onChange, title);
+    const row = UI.row(title, mac ? '' : t('Plain is white, or black on a light taskbar'), [seg.el]);
     row.render = (v) => seg.set(v || '');
     return row;
   };
