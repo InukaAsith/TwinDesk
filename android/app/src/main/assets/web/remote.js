@@ -344,6 +344,7 @@
     b.textContent = label;
     b.addEventListener('pointerdown', (e) => e.preventDefault()); // the soft keyboard stays up
     b.addEventListener('click', () => {
+      if (waits && !/^(Audio|Media)/.test(code)) return; // it would get there before the text
       tick();
       if (!mod) { tapKey(code); return dropMods(); }
       if (mods.has(code)) { mods.delete(code); b.classList.remove('on'); press(code, false); }
@@ -387,11 +388,16 @@
   // The soft keyboard composes in the field (Gboard, Samsung Keyboard: "h", "he", "hel", then
   // autocorrect), and composing can't be prevented: what's sent is the difference between the field
   // and what was sent before (Backspaces for what went, then what came), and the field is emptied
-  // once nothing is being composed.
+  // once nothing is being composed. Only Android's keyboards compose plain words: elsewhere it's an
+  // input method's provisional text (pinyin, kana), so what it ends as goes, once (#464).
   let sent = '';
   let composing = false;
+  let waits = false; // this composition's text waits for its end
+  // Chrome on an Android tablet says it's a Linux computer: one with a touchscreen counts as Android.
+  const holds = !/Android/.test(navigator.userAgent) && !(/Linux/.test(navigator.userAgent) && navigator.maxTouchPoints > 0);
   const asText = (ch) => canText && !keyFor(ch) && !/\p{Cc}/u.test(ch);
   function sync() {
+    if (waits) return;
     const v = kbd.value;
     let i = 0;
     while (i < sent.length && i < v.length && sent[i] === v[i]) i++;
@@ -408,7 +414,10 @@
       if (k) {
         flush();
         type(k.code, k.shift);
-      } else if (asText(ch)) text += ch;
+      } else if (asText(ch)) {
+        text += ch;
+        if (holds && text.length >= 60) flush(); // the computer takes 64 characters of each
+      }
     }
     flush();
     if ([...v.slice(i)].some(asText)) dropMods(); // a strip modifier goes with the next one only
@@ -417,9 +426,14 @@
   function settle() {
     setTimeout(() => { if (!composing) { kbd.value = ''; sent = ''; } }, 0);
   }
-  kbd.addEventListener('compositionstart', () => { composing = true; });
-  kbd.addEventListener('compositionend', () => { composing = false; sync(); settle(); });
+  // With a modifier held from the strip it's a shortcut (Ctrl + c): all of it goes as it's typed.
+  kbd.addEventListener('compositionstart', () => { composing = true; waits = holds && !mods.size; });
+  const composed = () => { composing = waits = false; sync(); settle(); };
+  kbd.addEventListener('compositionend', composed);
+  // Older WebKit drops compositionend when the field loses the focus.
+  kbd.addEventListener('blur', () => setTimeout(() => { if (holds && composing) composed(); }, 0));
   kbd.addEventListener('input', (e) => {
+    if (holds && !e.isComposing) composing = waits = false; // a composition dropped without its end
     sync();
     if (!e.isComposing && !composing) settle();
   });
