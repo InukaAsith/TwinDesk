@@ -41,10 +41,6 @@ jobs:
       - if: ${{ !cancelled() }}
         shell: pwsh
         run: core/shell/test/where.ps1
-      - name: First, the mouse and keys on a tablet, without Node.js
-        if: ${{ !cancelled() && steps.packed.outcome == 'success' && matrix.back == 'first' }}
-        shell: bash
-        run: WS_MODULE="$PWD/windows/node_modules/ws" node core/shell/test/real-drive.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Test.exe"
       - if: ${{ !cancelled() }}
         shell: pwsh
         run: core/shell/test/where.ps1
@@ -57,6 +53,13 @@ jobs:
           cd windows
           call npm install --omit=dev --no-audit --no-fund
           node installer\build.js native
+      - if: ${{ !cancelled() }}
+        shell: pwsh
+        run: core/shell/test/where.ps1
+      - name: First, the mouse and keys on a tablet, without Node.js
+        if: ${{ !cancelled() && steps.packed.outcome == 'success' && matrix.back == 'first' }}
+        shell: bash
+        run: WS_MODULE="$PWD/windows/node_modules/ws" node core/shell/test/real-drive.js "windows/dist/TwinDesk 4 Preview/TwinDesk 4 Test.exe"
       - if: ${{ !cancelled() }}
         shell: pwsh
         run: core/shell/test/where.ps1
