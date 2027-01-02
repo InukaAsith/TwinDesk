@@ -30,15 +30,6 @@
       ],
       "versions": [
         {
-          "version": "4.0.0",
-          "buildVersion": "242",
-          "date": "2027-01-02",
-          "localizedDescription": "The computer's screen over TdStream, with less delay, when TwinDesk 4 is on both. General in sections, and Clipboard and Notifications that fit the screen. A new, flat logo; any earlier one is in General › Appearance. Phones, tablets and TVs are in Nearby beside the computers.",
-          "downloadURL": "https://github.com/InukaAsith/TwinDesk/releases/download/v4.0.0/TwinDesk.ipa",
-          "size": 10342374,
-          "minOSVersion": "16.0"
-        },
-        {
           "version": "3.6.5",
           "buildVersion": "237",
           "date": "2026-12-29",
