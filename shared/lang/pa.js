@@ -3,10 +3,12 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["pa"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "screen to screen": "ਸਕ੍ਰੀਨ ਤੋਂ ਸਕ੍ਰੀਨ",
+  "lower latency than the leading alternative": "ਮੋਹਰੀ ਬਦਲ ਨਾਲੋਂ ਘੱਟ ਲੇਟੈਂਸੀ",
+  "1080p at 60 fps, measured on a stable test network.": "60 fps ’ਤੇ 1080p, ਸਥਿਰ ਟੈਸਟ ਨੈੱਟਵਰਕ ’ਤੇ ਮਾਪਿਆ।",
   "Fully native C++. New engine, new protocols. No Electron, no Node.js.": "ਪੂਰੀ ਤਰ੍ਹਾਂ ਨੇਟਿਵ C++। ਨਵਾਂ ਇੰਜਣ, ਨਵੇਂ ਪ੍ਰੋਟੋਕੋਲ। ਨਾ Electron, ਨਾ Node.js।",
   "lower latency": "ਘੱਟ ਲੇਟੈਂਸੀ",
   "less memory": "ਘੱਟ ਮੈਮੋਰੀ",
-  "smaller download": "ਛੋਟਾ ਡਾਊਨਲੋਡ",
   "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).": "TwinDesk 3.4 ਦੇ ਮੁਕਾਬਲੇ। ਲੇਟੈਂਸੀ: ਪੁਆਇੰਟਰ ਅਗਲੀ ਸਕ੍ਰੀਨ ਤੱਕ, ਕਿਨਾਰੇ ਦਾ ਵਿਰੋਧ ਬੰਦ। ਮੈਮੋਰੀ: ਟ੍ਰੇ ਵਿੱਚ, Linux (RSS)।",
   "Encrypted UDP transport with forward error correction and no frame queue.": "ਗਲਤੀ ਸੁਧਾਰ ਵਾਲਾ ਇਨਕ੍ਰਿਪਟਡ UDP ਟ੍ਰਾਂਸਪੋਰਟ, ਬਿਨਾਂ ਫਰੇਮ ਕਤਾਰ ਦੇ।",
   "Meet TwinDesk 4": "TwinDesk 4 ਨੂੰ ਮਿਲੋ",

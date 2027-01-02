@@ -111,7 +111,7 @@ html .tw .btn.pri{background:#0a84ff;color:#fff}html .tw .btn.pri:hover:not(:dis
 .tw .two{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,8fr);gap:26px 52px;align-items:center;width:100%;max-width:900px;margin:auto}
 .tw .two h1{text-align:start;font-size:32px;line-height:1.15;margin-bottom:12px}.tw .say p{margin:0 0 8px;font-size:15px;color:#a9b2c8}.tw .say p.on{color:#f5f5f7;font-size:16px}.tw .say p.fine{font-size:12.5px;color:#8b94a9}
 .tw .say .go{justify-content:flex-start;margin-top:22px}.tw .see{min-width:0}.tw .see img{display:block;width:100%;border-radius:12px}.tw .see .feature-art{margin:0;max-width:none}.tw .fl{aspect-ratio:760/417}
-.tw .sums{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:22px 0 14px}.tw .sums b{display:block;font-size:40px;line-height:1;font-weight:700;letter-spacing:-.04em;margin-bottom:8px;direction:ltr;white-space:nowrap}[dir="rtl"] .tw .sums b{text-align:right}
+.tw .sums{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:22px 0 14px}.tw .sums b{display:block;font-size:40px;line-height:1;font-weight:700;letter-spacing:-.04em;margin-bottom:8px;direction:ltr;white-space:nowrap}[dir="rtl"] .tw .sums b{text-align:right}
 .tw .say .sums p{font-size:13.5px;margin:0}
 .tw .two .meet{font-size:46px;line-height:1.05;letter-spacing:-.035em;margin-bottom:14px}@media (max-width: 900px){.tw .two .meet{font-size:38px}}
 .tw .logo4{width:min(84%,345px);margin:0 auto;line-height:0}.tw .logo4 svg{width:100%}.tw .logo4 .d{fill:none;stroke-linecap:round;stroke-linejoin:round}

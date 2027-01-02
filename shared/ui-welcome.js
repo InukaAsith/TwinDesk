@@ -324,6 +324,7 @@
   const page = (step, words, sight, foot) => step.append(el('div', { class: 'two' }, [el('div', { class: 'say' }, words), el('div', { class: 'see' }, [sight]), foot]));
   const h = (title) => el('h1', { text: t(title) });
   const say = (s, v, cls) => el('p', cls ? { class: cls, text: t(s, v) } : { text: t(s, v) });
+  const sum = (n, label) => el('div', {}, [el('b', { text: n, 'data-literal': '' }), say(label)]);
   const go4 = (...b) => el('div', { class: 'go' }, b);
   // The logo with a 4 of glass on its corner: the logo is seen through it, blurred, under a light tint, a lit rim and a shine.
   const FOUR_D = 'M140 104 117 143H165M151 126V166';
@@ -349,16 +350,15 @@
   //   latency   the pointer's way over an edge: KVM_EDGE_DWELL_MS, 150 ms, and now 1.73 (native/engine/test/kvmlatency.sh, half of them), where
   //             the edge has no resistance, a new install's. Someone who keeps the old 120 px has about 30.
   //   memory    hidden in the tray on Linux, every program's resident memory (RSS) added up: 654 MB, and now 75
-  //   download  TwinDesk-Setup: 123.8 MB, and now 28.0
   function native(step, next) {
-    const sum = (n, label) => el('div', {}, [el('b', { text: n, 'data-literal': '' }), say(label)]);
     page(step, [el('h1', { class: 'meet', text: t('Meet TwinDesk 4') }), say('Fully native C++. New engine, new protocols. No Electron, no Node.js.', null, 'on'),
-      el('div', { class: 'sums' }, [sum('85×', 'lower latency'), sum('8.7×', 'less memory'), sum('4.4×', 'smaller download')]),
+      el('div', { class: 'sums' }, [sum('85×', 'lower latency'), sum('8.7×', 'less memory')]),
       say('Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).', null, 'fine'),
       go4(next())], el('div', { class: 'logo4', html: LOGO4 }));
   }
 
-  // TdStream. No other product and no times here: what docs/tdstream.md has is from one computer and a simulated network.
+  // TdStream. docs/tdstream.md has the measurement: 16 ms from painted to seen, Moonlight with Sunshine 34 at its best there.
+  // One computer and a simulated network: until it's measured on real ones, the page says test network.
   function stream(step, next) {
     const part = (sign, name, line) => {
       const i = el('i');
@@ -366,7 +366,9 @@
       return el('div', {}, [i, el('b', { text: name, 'data-literal': '' }), el('span', { text: t(line) })]);
     };
     page(step, [el('h1', { class: 'td-name', html: UI.tdMark(44) + '<span data-literal>TdStream</span>' }), say('The fastest screen sharing and remote desktop.', null, 'on'),
-      say('Encrypted UDP transport with forward error correction and no frame queue.'), go4(next())], el('div', { class: 'play', html: PLAY }),
+      say('Encrypted UDP transport with forward error correction and no frame queue.'),
+      el('div', { class: 'sums' }, [sum('16 ms', 'screen to screen'), sum('2.1×', 'lower latency than the leading alternative')]),
+      say('1080p at 60 fps, measured on a stable test network.', null, 'fine'), go4(next())], el('div', { class: 'play', html: PLAY }),
     el('div', { class: 'parts' }, [part('cursor', 'TdV3', 'The fastest KVM'), part('doc', 'tdfast2', 'Faster file transfers')]));
   }
 
