@@ -3,11 +3,16 @@ name: TwinDesk 4 for Linux
 # The files end up in the run's artifacts; releases are put together by hand.
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to put the files on (e.g. v4.0.0, a draft). Empty = run artifacts only.
+        required: false
+        default: ''
   push:
     branches: [main]
     paths: ['core/**', 'linux/**', 'shared/**', 'web/**', 'linux-helper/**', '.github/workflows/packages-linux.yml', '!core/*/windows/**']
 permissions:
-  contents: read
+  contents: write
 env:
   VERSION: 4.0.0
   TWINDESK_VERSION: 4.0.0
@@ -52,3 +57,25 @@ jobs:
       - name: The Pro ones over the Pro ones people have
         env: { GH_TOKEN: '${{ github.token }}', ARCH: '${{ matrix.arch }}', KIND: TwinDesk-FullKVM }
         run: *over
+      - name: Onto the release
+        if: inputs.tag != ''
+        env: { GH_TOKEN: '${{ github.token }}' }
+        shell: bash
+        run: gh release upload "${{ inputs.tag }}" linux/dist/TwinDesk-*.deb linux/dist/TwinDesk-*.AppImage --clobber
+  # Arch: the .deb as its package, installed, every library there, and started.
+  arch:
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'TwinDesk-4-Linux*-amd64', merge-multiple: true, path: linux/aur }
+      - run: docker run --rm -v "$PWD:/src" -w /src -e VERSION archlinux:base-devel bash linux/installer/test-arch.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: TwinDesk-4-Arch, path: 'linux/aur/twindesk-*.pkg.tar.zst', if-no-files-found: error }
+      - name: Onto the release
+        if: inputs.tag != ''
+        env: { GH_TOKEN: '${{ github.token }}' }
+        shell: bash
+        run: gh release upload "${{ inputs.tag }}" linux/aur/twindesk-*.pkg.tar.zst --clobber
