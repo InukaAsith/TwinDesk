@@ -16,8 +16,8 @@ const LIN = path.join(__dirname, '..');
 const ROOT = path.join(LIN, '..');
 const STAGE = path.join(LIN, 'dist', 'stage');
 const pkg = require(path.join(LIN, 'package.json'));
-// `release`: TwinDesk 4's .deb: the native window and engine (build-programs.sh made them) in place of Electron and Node.js, as the
-// same package, so it goes over the one that's installed. x64 only.
+// `release`: TwinDesk 4's files: the native window and engine (build-programs.sh made them) in place of Electron and Node.js, as the
+// same package, so it goes over the one that's installed. The AppImage takes GTK and WebKitGTK 4.1 from the system.
 const RELEASE = process.argv.includes('release');
 const VERSION = process.env.TWINDESK_VERSION || pkg.version;
 const electronVersion = RELEASE ? '44.0.0' : require(path.join(LIN, 'node_modules', 'electron', 'package.json')).version;
@@ -177,7 +177,7 @@ async function main() {
 
   console.log('Packaging…');
   await builder.build({
-    targets: builder.Platform.LINUX.createTarget(RELEASE ? ['deb'] : ['AppImage', 'deb'], builder.Arch[ARCH]),
+    targets: builder.Platform.LINUX.createTarget(['AppImage', 'deb'], builder.Arch[ARCH]),
     projectDir: LIN,
     ...(release ? { prepackaged: release } : {}),
     config: {

@@ -14,20 +14,41 @@ env:
   OLD: v3.6.5
 jobs:
   linux:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # ARM too (Raspberry Pi 5 and others): each on its own machine, so everything comes out its architecture.
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: docker build -q -t twindesk-release linux/installer
       - run: docker run --rm -v "$PWD:/src" twindesk-release sh -c 'sh linux/installer/build-programs.sh && chown -R 1001 core linux-helper ios-signer ios-control'
+      # electron-builder's own fpm (the .deb) is x86-64 only.
+      - if: matrix.arch == 'arm64'
+        run: sudo apt-get update -q && sudo apt-get install -y -q ruby ruby-dev >/dev/null && sudo gem install --no-document fpm
       - run: cd linux && npm install --no-audit --no-fund && node installer/build.js release && ls -la dist
       - uses: actions/upload-artifact@v4
-        with: { name: TwinDesk-4-Linux, path: linux/dist/TwinDesk-*.deb, if-no-files-found: error }
+        with: { name: 'TwinDesk-4-Linux-${{ matrix.arch }}', path: 'linux/dist/TwinDesk-*', if-no-files-found: error }
       - name: Over the TwinDesk people have, on each system
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: |
-          gh release download $OLD -p "TwinDesk-${OLD#v}-amd64.deb" -D old
-          ids=; for i in ubuntu:22.04 ubuntu:24.04 debian:12 debian:13; do docker run --rm -v "$PWD:/src" -w /src $i bash linux/installer/test-release.sh ./linux/dist/TwinDesk-$VERSION-amd64.deb ./old/TwinDesk-${OLD#v}-amd64.deb $VERSION & ids="$ids $!"; done
+        env: { GH_TOKEN: '${{ github.token }}', ARCH: '${{ matrix.arch }}', KIND: TwinDesk }
+        run: &over |
+          v=${OLD#v}; n=linux/dist/$KIND-$VERSION; [ $ARCH = arm64 ] && a=arm64 || a=x86_64
+          gh release download $OLD -p "$KIND-$v-$ARCH.deb" -D old
+          ids=; for i in ubuntu:22.04 ubuntu:24.04 debian:12 debian:13; do docker run --rm -v "$PWD:/src" -w /src $i bash linux/installer/test-release.sh ./$n-$ARCH.deb ./old/$KIND-$v-$ARCH.deb $VERSION ./$n-$a.AppImage & ids="$ids $!"; done
           bad=0; for p in $ids; do wait $p || bad=1; done; exit $bad
+      - name: The Pro packages
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q libpipewire-0.3-dev libwayland-dev libwayland-bin libgstreamer-plugins-base1.0-dev >/dev/null
+          export PLASMA_WAYLAND_PROTOCOLS="$RUNNER_TEMP/plasma"; mkdir -p "$PLASMA_WAYLAND_PROTOCOLS"
+          for n in keystate zkde-screencast-unstable-v1; do curl -fL --retry 3 -o "$PLASMA_WAYLAND_PROTOCOLS/$n.xml" "https://invent.kde.org/libraries/plasma-wayland-protocols/-/raw/v1.23.0/src/protocols/$n.xml"; done
+          (cd "$PLASMA_WAYLAND_PROTOCOLS" && printf '%s\n' 'fb04b88e5306f1c3b5294948d5237d6115487ade13572b6c06c9a63f02622f2d  keystate.xml' '0d9202011a47bb79e356774229a3ad64dca7c5d527e25a8cfc70a5fa6ba4dc20  zkde-screencast-unstable-v1.xml' | sha256sum -c -)
+          sh linux/kde/build.sh && cd linux && TWINDESK_EDITION=full-kvm node installer/build.js release && ls -la dist
+      - uses: actions/upload-artifact@v4
+        with: { name: 'TwinDesk-4-Linux-Pro-${{ matrix.arch }}', path: 'linux/dist/TwinDesk-FullKVM-*', if-no-files-found: error }
+      - name: The Pro ones over the Pro ones people have
+        env: { GH_TOKEN: '${{ github.token }}', ARCH: '${{ matrix.arch }}', KIND: TwinDesk-FullKVM }
+        run: *over

@@ -7,9 +7,9 @@ pkgdesc="Share mouse, keyboard, clipboard, files, sound and screens with a Mac, 
 arch=('x86_64')
 url="https://github.com/InukaAsith/TwinDesk"
 license=('GPL-3.0-only')
-depends=('gtk3' 'libnotify' 'nss' 'libxss' 'libxtst' 'xdg-utils' 'at-spi2-core' 'util-linux-libs'
-         'libsecret' 'libxi' 'libxrandr' 'libxfixes' 'openssl' 'dbus' 'libpulse' 'polkit' 'glib2'
-         'alsa-lib' 'mesa')
+depends=('gtk3' 'webkit2gtk-4.1' 'libayatana-appindicator' 'libsecret' 'libxss' 'libxtst' 'libxi' 'libxrandr' 'libxfixes'
+         'libxdamage' 'libxcomposite' 'libxext' 'libxcb' 'sdl2' 'pango' 'libpipewire' 'wayland' 'opus' 'libpulse' 'libva' 'libdrm'
+         'openssl' 'libpng' 'sqlite' 'curl' 'xdg-utils' 'dbus' 'polkit' 'glib2')
 optdepends=('bluez: devices not on this network over Bluetooth'
             'networkmanager: Wi-Fi Direct to devices not on this network'
             'v4l2loopback-dkms: Camera › Virtual camera'
