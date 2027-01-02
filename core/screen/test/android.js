@@ -60,7 +60,7 @@ const adb = (...a) => cp.spawnSync('adb', a, { encoding: 'utf8', maxBuffer: 1 <<
   const views = said.filter((m) => m[0] === 'view' && m[1].out && m[1].out.encoded).map((m) => m[1].out);
   if (views.length) { const v = views[views.length - 1]; console.log(`the engine: ${v.codec}, encoded in ${Number(v.encodeMs).toFixed(1)} ms, round trip ${Number(v.rtt).toFixed(1)} ms, ${v.encoded} pictures, ${said.filter((m) => m[0] === 'log').map((m) => m[1]).join(' | ')}`); }
   try {
-    assert.match(test, /OK \(1 test\)/);
+    assert.match(test, /OK \(3 tests\)/);
     assert.ok(sent('tds.offer') >= 1, 'TdStream was never offered');
     assert.strictEqual(sent('rtc2.offer'), 0, 'it went through WebRTC');
     const taps = said.filter((m) => m[0] === 'input' && m[1].t === 'in.md').map((m) => m[1]);
