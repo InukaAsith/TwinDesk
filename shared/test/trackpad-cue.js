@@ -15,7 +15,7 @@ function fixture() {
   const video = { style: {}, videoWidth: 1600, videoHeight: 900, paused: false, readyState: 2, HAVE_CURRENT_DATA: 2,
     play: async () => {}, requestVideoFrameCallback: fn => decoded.push(fn),
     addEventListener: (event, fn) => videoEvents.set(event, fn) };
-  const nodes = { video, 'pointer-cue': cue, audio: {}, overlay: { classList: { toggle() {} } },
+  const nodes = { video, by: { hidden: true, firstChild: {}, classList: { toggle() {} } }, 'pointer-cue': cue, audio: {}, overlay: { classList: { toggle() {} } },
     kbd: { addEventListener() {}, blur() {} } };
   let now = 5000, id = 0;
   const window = { innerWidth: 800, innerHeight: 600, devicePixelRatio: 1,

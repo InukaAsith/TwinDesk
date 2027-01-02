@@ -166,7 +166,7 @@ async function waitFor(fn, label) {
     const mod = { exports: {} };
     vm.runInNewContext(fs.readFileSync(FILE2, 'utf8'), {
       module: mod, exports: mod.exports, console, Buffer,
-      process: { platform: 'win32', pid: 1, argv: ['x'], execPath: 'C:\\TwinDesk\\TwinDesk.exe' },
+      process: { platform: 'win32', env: {}, pid: 1, argv: ['x'], execPath: 'C:\\TwinDesk\\TwinDesk.exe' },
       require: (n) => (n === 'electron' ? { app: { isPackaged: true } }
         : n === 'child_process' ? { execFile: (_f, a, _o, cb) => { regs.push(fs.readFileSync(a[1], 'utf16le')); cb(null); } }
           : n === './storepkg' ? { launcher: () => 'C:\\TwinDesk\\TwinDesk.exe' } : local(n)),
