@@ -34,7 +34,8 @@ struct Sheet { // BGRA, premultiplied
 
 class Overlay {
 public:
-  // {wait: {text, close} | null, numbers: "" , drop: {text, kind: ''|ok|bad} | null, mac, bar: {side, buttons: [{id, text, on, off} | null (a line)]}}
+  // {wait: {text, close, by?} | null, numbers: "" , drop: {text, kind: ''|ok|bad} | null, mac, bar: {side, buttons: [{id, text, on, off} | null (a line)]}}
+  // by: "Powered by", over TdStream's name at the bottom while it waits.
   void set(const Json &look);
   void pinned(bool on) { if (pinned_ != on) pinned_ = on, changed(); }
   void dragging(bool on) { if (dragging_ != on) dragging_ = on, changed(); }

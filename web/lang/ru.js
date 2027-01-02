@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. TwinDesk Web in Russian (web/lang/pick.js loads it).
 window.TwinDeskWeb = { lang: 'ru', messages: {
+  "Powered by": "Работает на",
   "Another device uses {name}’s apps now.": "Приложениями {name} сейчас пользуется другое устройство.",
   "No tiles on this page yet.": "На этой странице пока нет плиток.",
   "Opacity": "Непрозрачность",

@@ -22,6 +22,7 @@ async function open(browser, opts) {
   });
   await p.goto(PAGE);
   await p.evaluate((o) => { window.opts = o; tdRecv({ t: 'opts', name: 'PC', inputOn: true, speed: 1, tap: true, touchpadZoom: true, ...o }); tdRecv({ t: 'screen.state', on: true, touch: false }); }, opts);
+  assert.strictEqual(await p.isVisible('#by'), true, 'TdStream’s sign while it waits');
   return { p, errors, cdp: await ctx.newCDPSession(p) };
 }
 
@@ -72,6 +73,7 @@ async function hands({ p, cdp }) {
       const page = await open(browser, opts), { p } = page;
       await show[how](p, W, H);
       await p.waitForFunction(() => told.some((x) => x[0] === 'videoState' && x[3] === true), null, { timeout: 15000 });
+      assert.strictEqual(await p.isVisible('#by'), false, 'no sign over a picture');
       const overlay = await p.evaluate(() => document.getElementById('overlay').classList.contains('hidden'));
       await p.evaluate(() => { sent.length = 0; });
       await hands(page);
