@@ -2,14 +2,20 @@
   <img src=".github/assets/icon.png" width="112" alt="TwinDesk icon">
 </p>
 
-<h1 align="center"><a href="https://twindesk.org">TwinDesk</a></h1>
+<h1 align="center"><a href="https://twindesk.org">TwinDesk 4</a></h1>
 
 <p align="center">
-  <b>Your Mac, PC, Linux box, Android phone and iPhone, working as one desk.</b><br>
-  One mouse and keyboard for every computer. Screens, files, clipboard, notifications, cameras, calls and texts, shared.<br>
-  A <a href="#plugins"><b>plugin store</b></a> with Notchie at your screen's edge, AI agents, a command palette, phone games on your keyboard, automations and themes.<br>
-  Free and open source. No account, no cloud, and on iPhone not even an app to install.<br>
-  <sub>An open-source alternative to Microsoft Phone Link, KDE Connect, Intel Unison and Synergy, in one app.</sub>
+  <b>The fastest screen sharing, remote desktop, KVM and file sending. The most complete phone link. One app.</b><br>
+  Your Mac, PC, Linux box, Android phone, iPhone, tablet and TV, working as one desk.<br>
+  Rebuilt in native code with engines of our own. No Electron, no account, no cloud. Free and open source.
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/v4-speed-dark.svg">
+    <img src=".github/assets/v4-speed-light.svg" alt="Benchmarks, lower is better. Screen sharing: TwinDesk 4 16 ms, Moonlight with Sunshine 34 ms. Mouse crossing: TwinDesk 4 1.5 ms, Barrier 11 ms. Sending 1 GB: TwinDesk 4 1.3 s, scp 1.9 s." width="100%">
+  </picture>
+  <br><sub><a href="docs/benchmarks.md">How every number was measured</a>, and how to run it yourself</sub>
 </p>
 
 <p align="center">
@@ -40,12 +46,16 @@
 </p>
 
 <p align="center">
-  <a href="#features"><b>What you can do</b></a> ·
+  <a href="#why"><b>Why TwinDesk 4</b></a> ·
+  <a href="#pairs"><b>Every pair</b></a> ·
+  <a href="#speed"><b>The engines</b></a> ·
   <a href="#flick"><b>Flick</b></a> ·
+  <a href="#notchie"><b>Notchie</b></a> ·
   <a href="#plugins"><b>Plugins</b></a> ·
   <a href="#iphone"><b>iPhone and iPad</b></a> ·
   <a href="#computers"><b>Computers</b></a> ·
   <a href="#android"><b>Android</b></a> ·
+  <a href="#tv"><b>TV</b></a> ·
   <a href="#airplay"><b>AirPlay</b></a> ·
   <a href="#apps"><b>Every app</b></a> ·
   <a href="#compare"><b>How it compares</b></a> ·
@@ -67,7 +77,75 @@
   <a href="https://github.com/inukaasith/twindesk/releases"><img src="https://img.shields.io/github/downloads/inukaasith/twindesk/total" alt="Downloads"></a>
 </p>
 
-## What is TwinDesk?
+<a name="why"></a>
+
+# ⚡ Why TwinDesk 4
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 🖥 The fastest screen sharing and remote desktop
+**16 ms** from one screen to the other at 1080p60, **2.1× quicker than Moonlight with Sunshine** at its best on the same test bench. That's **[TdStream](#tdstream)**, our own encrypted streaming engine. At home on Wi-Fi, away over Tailscale.
+
+</td>
+<td width="50%" valign="top">
+
+### 🖱 The fastest KVM
+Your pointer is on the next computer in **1.5 ms**, where Barrier takes 11. Moves, clicks and keys arrive sooner too. One mouse and keyboard for Mac, Windows, Linux and your phone, on **[TdV3](#tdv3)**.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### 🎮 Phone mirroring built for speed, with key mapping
+Your Android phone in a window over TdStream, at **up to 120 fps**. Play its games with your keyboard, mouse or controller through the **[Key mapping](#plugins)** plugin, and open single apps in windows of their own.
+
+</td>
+<td width="50%" valign="top">
+
+### 📁 The fastest file sending
+**764 MB/s**, **1.5× faster than scp and rsync** on the same computer, encrypted and every file checked on the way. 10,000 small files in 1.2 seconds. On Wi-Fi it fills the line. No cloud and no size limit, on **[tdfast2](#tdfast2)**.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### 📱 The most complete phone link
+Calls, texts, WhatsApp, notifications, photos, files, apps, camera and unlock. On Mac, Windows **and** Linux, with Android **and** iPhone. [Compare it](#compare) with Phone Link and KDE Connect.
+
+</td>
+<td width="50%" valign="top">
+
+### 🪶 Native, and light
+C++ and Rust where Electron and Node.js used to be: **8.7× less memory** in the tray than TwinDesk 3.4, and the pointer crosses **85× sooner**. [What changed](#speed).
+
+</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<a href="#flick"><img src=".github/assets/v36-flick.gif" alt="A photo flicked from a phone onto a computer"></a><br>
+<b><a href="#flick">🪄 Flick</a></b><br>
+Throw a photo off your phone and watch it land on your computer. Then throw one back.
+</td>
+<td width="50%" valign="top">
+<a href="#notchie"><img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/notchie/overview.png" alt="Notchie's music, windows, devices and calendar pages"></a><br>
+<b><a href="#notchie">🐱 Notchie</a></b><br>
+A dynamic island for every computer: music, windows, your phone, files and your day at the top of the screen.
+</td>
+</tr>
+</table>
+
+---
+
+<a name="what-is-twindesk"></a>
+
+# 👋 What is TwinDesk?
 
 You probably own more than one computer. A work laptop and a gaming PC. A MacBook and the Windows
 machine you can't give up. A Linux box under the desk. And a phone that's never more than a metre
@@ -82,48 +160,174 @@ in windows on your Mac. Turn a tablet into a second screen. Answer your phone's 
 computer, use its camera in your video calls, and drive the computer from the couch with it. Walk to
 another device and **ReZume** brings the tab, the video or the document you were on with you.
 
-It's one app on every computer, so a Mac and a PC pair exactly like two Macs. Phones are full peers,
-not notification mirrors. And an iPhone, an iPad or any device with a browser joins by typing
-**`twindesk.local`**.
+It replaces a KVM switch, a remote desktop, a phone link, a screen mirror and a file sender with one free app.
+Nothing runs until you turn it on.
 
-**And it's yours to shape.** The [plugin store](#plugins) adds whole features: AI agents that use your phone as far as
-you allow, a command palette that finds anything, eight animations for your pointer's crossing, phone games on your
-keyboard, automations, LocalSend and themes. Arrange Home, the sidebar and the pages your way, or
-[build a plugin of your own](plugins/README.md#build-your-own).
+<a name="pairs"></a>
 
-**Looking for a Phone Link alternative?** TwinDesk does what Microsoft Phone Link does (texts, calls,
-notifications, photos and your phone's screen and apps on the computer), and it also works on a Mac
-and on Linux, with an iPhone as well as Android, and without a Microsoft account. It replaces KDE
-Connect and Intel Unison the same way. See [how it compares](#compare).
+## 🔗 Every pair of devices
 
 <table>
 <tr>
-<td width="25%" valign="top">
+<td width="50%" valign="top">
 
-**🔀 Any combination**<br>
-Mac, Windows, Linux, Android, iPhone, iPad and any browser, two at a time or [all at once](#mesh).
-
-</td>
-<td width="25%" valign="top">
-
-**📡 Anywhere**<br>
-Same Wi-Fi, a USB cable, Tailscale, or no shared network at all: Bluetooth and a direct Wi-Fi link.
+**💻 ↔ 💻 Computer to computer**<br>
+One mouse and keyboard, one clipboard, files dragged over the edge. See and control the other screen, extend onto it, or open just one of its apps in a window. Mac, Windows and Linux in any mix. [More](#computers)
 
 </td>
-<td width="25%" valign="top">
+<td width="50%" valign="top">
 
-**🔒 Yours alone**<br>
-No account, no cloud, no telemetry. Devices talk only to each other, end-to-end encrypted.
+**🤖 ↔ 💻 Android and computer**<br>
+Calls, SMS, WhatsApp, notifications and photos on the computer. The phone's screen and apps in windows. Its camera as your webcam, and the phone as touchpad, Deck and gamepad. [More](#android)
 
 </td>
-<td width="25%" valign="top">
+</tr>
+<tr>
+<td width="50%" valign="top">
 
-**⚡ Built for speed**<br>
-A native Rust input lane over UDP, a parallel file engine, hardware video. [How](#speed).
+**📱 ↔ 💻 iPhone or iPad and computer**<br>
+Notifications and calls over Bluetooth with nothing to install. With the app: files, photos, clipboard, camera and screens, and an iPad as a second display with Apple Pencil. AirPlay to Windows and Linux. [More](#iphone)
+
+</td>
+<td width="50%" valign="top">
+
+**📱 ↔ 📱 Phone to phone**<br>
+Android to Android, iPhone to iPhone, and Android to iPhone: clipboard, notifications, files, photos, messages and screens. Flick works here too. [More](#phone-to-phone)
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**📺 ↔ 💻 TV and computer**<br>
+Mirror or extend onto an Android TV or Google TV without a cable, play the computer's sound there, and use your mouse and keyboard on it. [More](#tv)
+
+</td>
+<td width="50%" valign="top">
+
+**📺 ↔ 📱 TV and phone**<br>
+Your phone is the TV's trackpad. No hunting for letters with the remote. [More](#tv)
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**🌐 ↔ 💻 Any browser and computer**<br>
+Type `twindesk.local` on a borrowed iPad, a Chromebook or a friend's laptop: the computer's screen, files, clipboard and remote, with nothing installed. [More](#twindesk-web)
+
+</td>
+<td width="50%" valign="top">
+
+**🕸 All of them at once**<br>
+In Multi-device mode every computer talks to every other, with one map of all your monitors and one clipboard. [More](#mesh)
 
 </td>
 </tr>
 </table>
+
+## 📡 Near or far
+
+**Same Wi-Fi, USB cable, Bluetooth, Wi-Fi Direct or a phone's hotspot** when you're near. Away from home, devices on the same
+**[Tailscale](https://tailscale.com)** network find each other by themselves, and a phone can also come through
+**[a relay you run yourself](docs/relay.md)**. Strict network? [Everything can go through one port](docs/protocol.md#ports-of-your-own-922). [All the ways to connect](#connections)
+
+**🔒 Yours alone.** No account, no cloud and no telemetry. Devices talk only to the ones you paired, end-to-end encrypted.
+
+---
+
+<a name="speed"></a>
+
+# ⚡ The engines: TdStream, TdV3 and tdfast2
+
+TwinDesk 4 is a rewrite. The pages look the same; everything under them is new. The engine is C++, and what reads the network is Rust.
+Electron and Node.js are gone.
+
+| | What it carries | Measured | Against |
+|---|---|---|---|
+| **TdStream** | Screens, apps, a phone's picture | **16 ms** painted to seen, 1080p60 | Moonlight with Sunshine: 34 ms at best |
+| **TdV3** | Mouse, keyboard, trackpad | **1.5 ms** to the next computer | Barrier: 11 ms |
+| **tdfast2** | Files | **764 MB/s**, and 10,000 small files in 1.2 s | scp: 516 MB/s, rsync: 517 MB/s |
+| **The app** | All of it, in the tray | **8.7× less memory** (Linux) | TwinDesk 3.4 |
+
+<sub>On a test bench: both ends on one computer, with the network between them made to behave like the one named. Real devices add their own screen and radio. [Everything about the measurements](docs/benchmarks.md).</sub>
+
+<a name="tdstream"></a>
+
+## 🖥 TdStream: the picture is never in a queue
+
+<p align="center"><img src=".github/assets/v40-stream.jpg" alt="TdStream: 16 ms screen to screen" width="100%"></p>
+
+Most streams wait when the network stumbles. TdStream doesn't: pictures never queue, and the newest one always goes first.
+
+- **Lost packets are rebuilt** from repair data sent along, so a picture rarely waits for a second round trip.
+- **The rate follows the line.** A queue building up in your router slows the picture's rate at once, before you'd feel it.
+- **Touch has a lane of its own.** A finger on a shared screen arrives in 3 ms beside a 20 Mb/s picture on a lossy line, and the slowest 1% in 7, where those took over 160 before.
+- **Encrypted:** AES-256-GCM, with keys of their own for picture, sound and input.
+- **Always a way through.** If a network blocks it, or the other side is older or a browser, WebRTC takes over by itself.
+
+[The protocol](docs/tdstream.md)
+
+<a name="tdv3"></a>
+
+## 🖱 TdV3: as quick as the network, and even
+
+- **No wait at the edge.** TwinDesk 3.4 held the pointer for 150 ms. Now it's across in 1.5.
+- **Full speed mice.** On a steady network a 1000 Hz mouse goes through as it is.
+- **Smooth on bad Wi-Fi.** Moves that arrive in bunches are shown evenly again, never more than 12 ms later.
+- **Exact.** Each move carries where the pointer should be, so a lost packet costs nothing, and a click always lands where you made it.
+
+<details>
+<summary><b>TdV3 in detail: the wire, the crypto and the guarantees</b></summary>
+
+Each move is one small authenticated UDP packet, beside the session and never behind a file:
+
+```
+'T''L' | ver | type | seq u64 | AES-256-GCM(body) | 16-byte tag
+```
+
+- **Running totals, not deltas.** The next packet always puts the pointer exactly where it belongs. The last move is sent again after 2, 6, 16 and 40 ms.
+- **Clicks never overtake moves.** Clicks and keys are numbered, fenced to the moves before them and applied in order, exactly once.
+- **Secure.** Per-session keys from HKDF-SHA256, AES-256-GCM and a 64-packet replay window. Anything that doesn't authenticate is dropped.
+- **Awake.** A small packet keeps the Wi-Fi radio from dozing off while the pointer is over there.
+- **Follows you** when a device switches between Wi-Fi and cable.
+- **Native.** `core/tdfast` (Rust) is linked into the helper of each system. Nothing is allocated per move.
+- **Falls back** to tdv2 with an older TwinDesk, and to the session over Bluetooth or where UDP is blocked.
+
+[All the protocols side by side](docs/protocol.md)
+
+</details>
+
+<a name="tdfast2"></a>
+
+## 📁 tdfast2: files as fast as your network
+
+- **Big files in parallel ranges:** 764 MB/s, where scp reaches 516 and rsync 517. On an 800 Mb/s line it uses 95% of it, so the network sets the limit.
+- **Small files 16 at a time:** 10,000 in 1.2 seconds on the bench, where TwinDesk 3 took 3.0.
+- **Checked while they stream** with SHA-256, so a file is never read twice.
+- **Cut off? It goes on** from what had arrived.
+- **Direct Wi-Fi for big files** (optional, a Windows PC and an Android phone): files over 200 MB skip the router.
+
+<details>
+<summary><b>tdfast2 in detail: the file engine</b> <sub>called fx2 in the code</sub></summary>
+
+- **Off the main thread.** Reading, hashing and writing never hold up the window, the clipboard or input.
+- **Never more in flight than the link carries,** so the pointer and the screen don't wait behind a copy.
+- **Hardened.** A file stops at the size it was offered with, a full disk fails cleanly, and a sender can't choose the name of a temporary file.
+- **Negotiated.** An early failure falls back to one HTTPS stream, then to pieces on the session, so Bluetooth and older apps keep working.
+
+</details>
+
+<a name="electron"></a>
+
+## 🪶 Native, without Electron
+
+- **In the background only the engine runs.** On Linux the window is a program of its own that ends when you close it.
+- **A fifth of the download.** The Windows installer is 29 MB, where 3.6.5's was 133: the system's own web view draws the pages, so no browser is shipped along.
+- **Nothing loads until you turn it on,** and idle links stay quiet so laptops and phones can sleep.
+- **Works with what you have.** TwinDesk 4 pairs and talks with older versions, and installs over them with your pairings and settings.
+
+**General › Advanced › Engines in use** shows what this session runs on.
 
 ---
 
@@ -134,55 +338,55 @@ A native Rust input lane over UDP, a parallel file engine, hardware video. [How]
 <table>
 <tr>
 <td width="50%" valign="top">
-<a href="#flick"><img src=".github/assets/v36-flick.gif" alt="A photo flicked from a phone onto a computer"></a><br>
-<b><a href="#flick">🪄 Flick</a></b><br>
-Throw photos and files off one screen and onto the next.
-</td>
-<td width="50%" valign="top">
 <a href="#computers"><img src=".github/assets/v35-computers.jpg" alt="TwinDesk’s pages on a Windows PC"></a><br>
 <b><a href="#computers">💻 Computer to computer</a></b><br>
 One mouse and keyboard, one clipboard, each other’s files, screens and apps.
 </td>
-</tr>
-<tr>
 <td width="50%" valign="top">
 <a href="#iphone"><img src=".github/assets/v36-iphone.jpg" alt="An iPhone’s Home, Calls and Messages on a PC"></a><br>
 <b><a href="#iphone">📱 iPhone and iPad</a></b><br>
 Calls, messages and notifications on your computer, and its screen on the iPhone.
 </td>
+</tr>
+<tr>
 <td width="50%" valign="top">
 <a href="#android"><img src=".github/assets/v35-android-connected.jpg" alt="A connected Pixel and the Android app"></a><br>
 <b><a href="#android">🤖 Android</a></b><br>
 A full peer: calls, texts, photos, apps in windows, camera and remote.
 </td>
-</tr>
-<tr>
 <td width="50%" valign="top">
 <a href="#twindesk-web"><img src=".github/assets/v36-web.jpg" alt="TwinDesk Web in a browser"></a><br>
 <b><a href="#twindesk-web">🌐 TwinDesk Web</a></b><br>
 Any device with a browser joins, with nothing to install.
 </td>
+</tr>
+<tr>
 <td width="50%" valign="top">
 <a href="#phone-unlock"><img src=".github/assets/v36-unlock.jpg" alt="Unlocking a phone with Windows Hello"></a><br>
 <b><a href="#phone-unlock">🔓 Unlock your phone</a></b><br>
 Open your Android phone with Touch ID or Windows Hello.
 </td>
-</tr>
-<tr>
 <td width="50%" valign="top">
 <a href="#plugins"><img src=".github/assets/v36-plugins.jpg" alt="Shared notepad and Shared canvas on a phone"></a><br>
 <b><a href="#plugins">🧩 Plugins</a></b><br>
 Notchie, AI agents, automations and themes, on the computer and the phone.
 </td>
+</tr>
+<tr>
 <td width="50%" valign="top">
 <a href="#airplay"><img src=".github/assets/v35-airplay.jpg" alt="The AirPlay page"></a><br>
 <b><a href="#airplay">📺 AirPlay receiver</a></b><br>
 Mirror an iPhone, iPad or Mac to a Windows PC or Linux box.
 </td>
+<td width="50%" valign="top">
+<a href="#rezume"><img src=".github/assets/v35-rezume.jpg" alt="The ReZume page"></a><br>
+<b><a href="#rezume">🔁 ReZume</a></b><br>
+The tab, video or document you were on, waiting on the next device.
+</td>
 </tr>
 </table>
 
-**Also:** [every device at once](#mesh) · [ReZume](#rezume) · [make it yours](#yours) · [how it compares](#compare)
+**Also:** [every device at once](#mesh) · [Android TV](#tv) · [make it yours](#yours) · [how it compares](#compare)
 
 ---
 
@@ -396,20 +600,32 @@ What changed in each version is in the [changelog](CHANGELOG.md).
 
 ---
 
+<a name="notchie"></a>
+
+# 🐱 Notchie: a dynamic island that does things
+
+<p align="center">
+  <a href="https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/notchie"><img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/notchie/overview.png" alt="Notchie's music, windows, devices and calendar pages" width="100%"></a>
+</p>
+
+A notch for all your devices, on Mac, Windows and Linux. Keep it at the edge you pick, or as a widget in the taskbar or by the Dock. On a MacBook it uses the real notch.
+
+- **Music** with lyrics, and a little cat that dances to it, or stays off.
+- **Your windows and desktops** in a dock, and a shelf that holds files on their way somewhere.
+- **Your phone:** control it, and see its notifications and every device's battery.
+- **Your day:** calendar, notes and Gemini.
+
+It's a free plugin: **General › Plugins & Modules › Open › Browse**. [More about Notchie](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/notchie)
+
+---
+
 <a name="plugins"></a>
 
 # 🧩 Plugins
 
-Plugins add whole features to TwinDesk: pages, tools, windows, animations and themes.
+Plugins add whole features to TwinDesk: pages, tools, windows, animations and themes. [Notchie](#notchie) is one of them.
 
 <table>
-<tr>
-<td colspan="2" valign="top">
-<a href="https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/notchie"><img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/notchie/overview.png" alt="Notchie's music, windows, devices and calendar pages"></a><br>
-<b>🐱 <a href="https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/notchie">Notchie</a></b><br>
-A notch for all your devices, a dynamic island that does things: music with lyrics, a dock for windows and desktops, phone control, notifications, batteries, a file shelf, your day, notes and Gemini. Notchie dances to the music, or stays off.
-</td>
-</tr>
 <tr>
 <td width="50%" valign="top">
 <a href="https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/ai-agents"><img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/ai-agents/agents.png" alt="The AI agents page with Claude Code and Cursor added"></a><br>
@@ -455,7 +671,7 @@ Files, folders and text to and from any device with the free LocalSend app, righ
 **On your phone too:** a plugin on the computer can have a page in the Android and iPhone apps and in TwinDesk Web. **Shared
 notepad** and **Shared canvas** do: write or draw on the phone, and it's on your computers. General › Plugins on the phone chooses which show.
 
-**And more in the store:** the **[Pastels](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/pastels)** theme in mint, peach and lavender, with accent colours of its own; **[TwinDesk CLI](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/twindesk-cli)**, twenty-four commands for your terminal and scripts; and **[Ping](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/ping)**, how fast your computers answer.
+**And more in the store:** the **[Pastels](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/pastels)** theme in mint, peach and lavender, with accent colours of its own; **[TwinDesk CLI](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/twindesk-cli)**, twenty-four commands for your terminal and scripts; **[Ping](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/ping)**, how fast your computers answer; **[Media Library](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/mesh-library)**, the music and videos of all your computers in one place; **[Flick animations](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/flick)**, with a UFO, a rocket and a black hole; and **[Neko](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/neko)**, a cat that chases your pointer from screen to screen.
 
 Add what you want in **General › Plugins & Modules › Open › Browse** (Mac, Windows and Linux). Each one shows
 what it may use before you install it. Every plugin is open source and read before it's listed.
@@ -707,7 +923,7 @@ other computer's screen into a window and control it from there.
 <details>
 <summary><b>Quality, pens and sizes</b> <sub>4K, frame rates, Apple Pencil, Linux</sub></summary>
 
-- **Low-latency H.264 or H.265,** hardware encoding with a fallback, up to **4K**.
+- **[TdStream](#tdstream)** with H.264 or H.265, hardware encoding with a fallback, up to **4K**. WebRTC where you prefer it.
 - **Fastest, Smooth or Steady** playback, a frame-rate cap, and optional frame generation.
 - **Pens**: a stylus, a drawing tablet or an Apple Pencil over Sidecar draws on the other
   computer with pressure, tilt and eraser. Real multitouch on Windows.
@@ -727,7 +943,7 @@ other computer's screen into a window and control it from there.
 **Drag files across the screen edge** and drop them anywhere, or copy with <kbd>⌃⌥C</kbd> and
 paste with <kbd>⌃⌥V</kbd> (<kbd>Ctrl+Alt+C/V</kbd> on Windows and Linux), into a folder or straight
 into the app in front. Send from the macOS Share menu or Explorer's *Send to*, or **share a folder**
-that shows up as a network drive on the other side. Big and small, files move on [fx2](#speed).
+that shows up as a network drive on the other side. Big and small, files move on [tdfast2](#tdfast2).
 Need a shell? `ssh twindesk` opens one on the other computer, no passwords needed.
 
 <details>
@@ -844,7 +1060,7 @@ app's pages are here too: files (the fast way, over HTTPS), the Camera, the Remo
 TwinDesk iPhone, Modules, TwinDesk Drive and pictures on the clipboard. ReZume works with one device at a time,
 picked on its page (picking a computer picks this one there too). The mouse and keyboard over
 Bluetooth work between Macs and Windows PCs. Not yet: files dragged to more than one device at a time. The phone connects to
-one computer at a time, and Linux joins over the same Wi-Fi only. Mesh uses the tdv2 lane in Node.
+one computer at a time, and Linux joins over the same Wi-Fi only. 
 See [docs/mesh.md](docs/mesh.md).
 
 </details>
@@ -871,6 +1087,22 @@ you have.
 
 All are on every [release](https://github.com/InukaAsith/TwinDesk/releases), and the updater keeps
 each on its own edition.
+
+---
+
+<a name="tv"></a>
+
+# 📺 Android TV and Google TV
+
+The biggest screen in the house joins in. **TwinDesk TV** is a tiny app for Android TV 7.0 and later.
+
+- **The computer's screen on the TV,** mirrored or as an extra display, and its sound.
+- **Your mouse and keyboard on the TV.** Put it beside your monitor on the map and push the pointer across.
+- **Your phone as its trackpad,** and its Connect page finds the TV like another phone.
+- **The TV's screen on the computer,** without wireless debugging, and the computer's camera on the TV.
+- **Files and the clipboard:** send a video to the TV, paste a link or a search.
+
+[Set it up](docs/guide/getting-started.md#a-tv-android-tv-or-google-tv)
 
 ---
 
@@ -967,7 +1199,7 @@ Leave the phone where it is. A PC's **Windows Hello** or a Mac's **Touch ID** op
 
 Open **single Android apps in windows of their own**, side by side with your desktop apps. Pin them
 to the Dock or the Start menu and use them like any other app, with your mouse and real keyboard.
-**Mirroring** shows the whole phone in a window instead, with touch, mouse, keyboard and its sound.
+**Mirroring** shows the whole phone in a window instead, over [TdStream](#tdstream) at 30, 60 or 120 fps, with touch, mouse, keyboard and its sound.
 Install .apk files on the phone straight from the computer.
 
 <p align="center">
@@ -1136,83 +1368,6 @@ The full design is in [docs/rezume.md](docs/rezume.md).
 
 </details>
 
-<a name="speed"></a>
-
-# ⚡ Fast by design: tdv2 and fx2
-
-<p align="center">
-  <img src=".github/assets/v25-engine.jpg" alt="Before: one TCP stream where mouse moves wait behind a file. Now: a UDP input lane in Rust, the session for clicks and keys, and fx2 for files" width="100%">
-</p>
-
-- **tdv2:** every mouse move travels on its own encrypted UDP lane, in native Rust inside the helper.
-  A lost packet never holds back the next one, a move never waits behind a file, and nothing is
-  allocated per move, so no garbage collector ever pauses your pointer.
-- **fx2:** files move in a process of their own, in parallel ranges, hashed while they stream. 10,000
-  small files went from a PC to a Mac in under 48 seconds.
-- **Quiet when idle:** with nothing in use, links stop pinging every second so laptops and phones
-  can sleep, and every engine starts only when it's needed.
-- **Always compatible.** Older TwinDesk, Bluetooth, or a firewall that blocks UDP? Everything falls
-  back by itself. General › Advanced › *Engines in use* shows what this session runs on.
-
-<details>
-<summary><b>tdv2 in detail: the wire, the crypto and the guarantees</b></summary>
-
-**Why.** Until 2.5 every mouse move rode the same TLS-over-TCP stream as everything else. On Wi-Fi,
-one lost packet holds back every byte behind it until it's resent (head-of-line blocking), so the
-pointer stuttered for 20–300 ms whenever the air got busy or a file was on its way. On top of that,
-each move was turned into JSON in the helper, parsed by Node, and garbage-collected.
-
-**The lane.** When both sides have 2.5, the session negotiates a UDP lane next to it (`il: {v: 1}`
-in hello and welcome). Each move is one small authenticated packet:
-
-```
-'T''L' | ver | type | seq u64 | AES-256-GCM(body) | 16-byte tag
-MOVE: route, move number, last event number, running total x, y
-```
-
-- **Exact under loss.** Each MOVE carries the running total, not a delta, so a lost packet costs
-  nothing: the next one puts the pointer exactly where it belongs. The last move is sent again at
-  +8 ms and +24 ms so the pointer always lands where you stopped.
-- **Clicks never overtake moves.** Clicks and keys are numbered, fenced to the moves before them and
-  sent on both the lane and the reliable session; the receiver applies them in order, exactly once.
-- **Secure.** Per-session keys from HKDF-SHA256, AES-256-GCM, a 64-packet replay window as in
-  WireGuard. Anything that doesn't authenticate is dropped.
-- **Follows you.** The peer's address is the last authenticated packet's, so the lane follows a
-  switch between Wi-Fi and cable.
-- **Prioritised.** Voice-class DSCP marking (a qWAVE flow on Windows), and Windows' Wi-Fi
-  low-latency mode while you drive.
-
-**Native.** `core/tdfast` (Rust, C ABI) is linked into the Swift helper on the Mac, the C helper
-on Linux and loaded by the C# helper on Windows. Moves go from the input hook to the socket and
-from the socket into the OS's input without touching JavaScript. The helpers, Node's fallback lane,
-Multi-device and the Android app allocate nothing per move, and the Windows helper runs with the
-sustained-low-latency GC mode.
-
-**Fallback.** No lane (an older app, Bluetooth, UDP blocked) means input stays on the session
-exactly as before. General › Advanced › Input protocol lets you pick **UDP (tdv2)**, the default, or
-**TCP (tdv1)**. The old and new protocols side by side: [docs/protocol.md](docs/protocol.md).
-
-</details>
-
-<details>
-<summary><b>fx2 in detail: the file engine</b></summary>
-
-- **Its own process.** A "TwinDesk Files" utility process runs its own HTTPS server, so reading,
-  hashing and writing never block the window, the clipboard or input.
-- **Parallel ranges.** A large file is fetched as several byte ranges at once.
-- **Verified while streaming.** Every range is hashed on the way and the hashes travel with
-  `file.end`, so a received file is checked without being read again.
-- **Small files fast.** Up to 16 files in flight, asynchronous writes with backpressure on every
-  receiver, and no O(n²) queue scans.
-- **Hardened.** A file stops at the size it was offered with, a full disk fails cleanly, and a
-  sender can't choose the name of a temporary file.
-- **Negotiated** as `fx2` in hello and welcome. An early failure falls back to the previous HTTPS
-  path, then to chunks on the session. Bluetooth, Wi-Fi Direct and older apps keep working.
-
-</details>
-
----
-
 <a name="connections"></a>
 
 # 📡 Connections
@@ -1295,15 +1450,15 @@ them.
 | Plays a computer's sound | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Its sound on the computer | ✅ | ✅ | ✅ | ✅ | ◐ through AirPlay | ✗ |
 | **Phone and more** | | | | | | |
-| Calls answered on the computer | — | — | — | ✅ | ✗ | ✗ |
-| Texts, WhatsApp, Instagram, Telegram | — | — | — | ✅ | ✗ | ✗ |
-| Its notifications on the computer | ✅ | ✅ | ✅ | ✅ | ✗ | ✗ |
+| Calls answered on the computer | — | — | — | ✅ | ✅ [over Bluetooth](#iphone-bluetooth) | ✗ |
+| Texts, WhatsApp, Instagram, Telegram | — | — | — | ✅ | ◐ texts, on Windows and Linux | ✗ |
+| Its notifications on the computer | ✅ | ✅ | ✅ | ✅ | ✅ over Bluetooth | ✗ |
 | The computer's notifications here | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ when added to the Home Screen |
 | Media controls | ✅ | ✅ | ✅ | ✅ both ways | ◐ the computer's, on the Lock Screen | ✗ |
 | [ReZume](#rezume) | ✅ | ✅ | ✅ | ✅ | ✗ | ✗ |
 
-Most of the ✗ on iPhone and iPad come from iOS itself: an app there can't read other apps'
-notifications, handle calls or texts, or be driven by another device's mouse.
+Most of the ✗ on iPhone and iPad come from iOS itself: an app there can't be driven by another device's
+mouse, for example. Calls, texts and notifications come over Bluetooth instead.
 
 </details>
 
@@ -1344,7 +1499,7 @@ November 2026. If something here is out of date or wrong, please
 | Works without a shared network | ✅ Bluetooth, Wi-Fi Direct | ✗ | ✗ | ✗ | ✗ | ✅ |
 | At the login and lock screen | ◐ [TwinDesk Professional](#full-kvm), Windows and Linux | ✅ | ✅ | ✅ | ◐ | ✗ |
 | Works with Barrier and Input Leap | ✗ | ✗ | ✅ | ✗ | ✗ | ✗ |
-| Input travels over | UDP ([tdv2](#speed)), TCP fallback | TCP | TCP | TCP | TCP | Apple's own |
+| Input travels over | UDP ([TdV3](#tdv3)), TCP fallback | TCP | TCP | TCP | TCP | Apple's own |
 | Account or licence | none | licence | none | licence | none | Apple ID |
 | Price | free | paid | free | free and paid | free | free |
 
@@ -1413,7 +1568,7 @@ without it.
 ## Privacy
 
 TwinDesk only talks to devices you've paired with, directly over your own network, Bluetooth, a
-direct Wi-Fi link or a cable. There are no accounts, no telemetry and no cloud relay. Your calls,
+direct Wi-Fi link, a cable, or your own Tailscale network or relay. There are no accounts, no telemetry and no cloud. Your calls,
 texts, photos and camera go straight from the phone to your computer and nowhere else. Pairing
 locks out an address that keeps guessing wrong. The only internet request is an update check
 against GitHub's public releases, which you can turn off.
@@ -1476,8 +1631,8 @@ portal, and the clipboard goes through wl-clipboard. A few things work a little 
 - **Bluetooth and Wi-Fi Direct.** Bluetooth LE goes through BlueZ, and direct Wi-Fi links through
   NetworkManager, hosted beside the computer's own Wi-Fi where the adapter allows (2.4 GHz groups
   for a phone).
-- **The input lane.** If firewalld blocks inbound UDP, the tdv2 lane never comes up and input stays
-  on the session, as in 2.4.
+- **The input lane.** If firewalld blocks inbound UDP, the UDP lane never comes up and input stays
+  on the session.
 - **Android phone.** Everything in [Android](#android-in-detail) works on Linux too. The package
   carries adb; the Setup screen's firewall fix opens mDNS (5353/udp) so the phone's wireless
   debugging is found.
@@ -1554,7 +1709,7 @@ TwinDesk pairs with once:
 Each computer runs TwinDesk's **engine** (C++, `core/engine`): pairing, the link, and the state machines. Its **window** is a second
 small program (`core/shell`) that draws the pages with the system's own web view, and is gone when you close it. Next to it runs a small **native helper** for everything the OS keeps to itself:
 capturing and injecting input, virtual displays, gestures, window capture and native drag and drop.
-Inside each helper, **tdfast** (Rust) runs the tdv2 input lane.
+Inside each helper, **tdfast** (Rust) runs the input lane, [TdV3](#tdv3).
 
 | Folder | What's in it |
 |---|---|
@@ -1567,44 +1722,23 @@ Inside each helper, **tdfast** (Rust) runs the tdv2 input lane.
 | `windows-helper/` | Windows helper (C#): hooks, SendInput, Raw Input touchpad, window capture, native drag |
 | `linux/` | The pages on Linux, and its packages |
 | `linux-helper/` | Linux helper (C): XInput2 / XTest on X11, evdev / uinput on Wayland, XRandR, window list, XDND edge strip |
-| `core/tdfast/` | The tdv2 input lane (Rust, C ABI), linked into every helper |
+| `core/tdfast/` | The input lane, TdV3 and tdv2 (Rust, C ABI), linked into every helper |
 | `android/` | Android app (Kotlin, Jetpack Compose); the computers drive the phone through adb and [scrcpy](https://github.com/Genymobile/scrcpy)'s server |
 | `ios/` | iPhone and iPad app (SwiftUI, iOS 16+): the app, the Share Screen broadcast extension and the share extension, built in CI into an unsigned IPA |
 | `web/` | TwinDesk Web, the browser client each computer serves at `twindesk.local` (a PWA with Web Push) |
 | `shared/` | The pages every computer's app shares, their texts in 19 languages and icons |
 
 The link between two devices is one TLS session wherever it runs: on the local network, through
-a phone's USB cable (adb), or through **Bluetooth LE** (a GATT pipe of TwinDesk's own,
-`shared/blepipe.js`). When a session on Bluetooth needs bandwidth, `shared/netlink.js` brings up a
+a phone's USB cable (adb), or through **Bluetooth LE** (a GATT pipe of TwinDesk's own). When a session on Bluetooth needs bandwidth, TwinDesk brings up a
 **Wi-Fi Direct** group or joins a phone's hotspot, moves the session onto it, and takes it down
 again once nothing needs it.
 
-Beside the session run the **tdv2** UDP lane for input (`shared/inputlane.js`, `core/tdfast`),
-**fx2** for files (`shared/fx2-engine.js` in its own utility process) and WebRTC for screens,
-cameras and sound. Each is negotiated in hello and welcome and falls back by itself.
+Beside the session run **TdV3** for input, **tdfast2** for files and **TdStream** for screens and sound, or WebRTC where TdStream
+finds no way. Each is negotiated when two devices connect, and falls back by itself.
 
-Ports: TCP **47800** (the session and files), UDP **47801** (discovery), and the input lane and fx2
+Ports: TCP **47800** (the session and files), UDP **47801** (discovery), and the input lane, screens and files
 on ports the two sides agree on per session. General › Advanced can change the TCP and UDP port, or send
 everything through the one TCP port ([how](docs/protocol.md#ports-of-your-own-922)). Both are off unless you set them.
-
-</details>
-
-<a name="electron"></a>
-<details>
-<summary><h2>🪶 No Electron: what TwinDesk costs</h2> <sub>native since TwinDesk 4, and what that changed</sub></summary>
-
-Until 3.6, TwinDesk was an Electron app. TwinDesk 4 is native C++ on Windows, Mac and Linux, with no Electron and no Node.js.
-
-- **In the tray, 8.7× less memory** than 3.4: 75 MB where it took 654 (Linux, every program's resident memory added up). The window's
-  pages are programs of their own that go when you close it.
-- **The pointer reaches the next screen 85× sooner:** 1.7 ms where it waited 150, over an edge with its resistance off.
-- **The Windows installer is 29 MB,** where 3.6.5's was 133.
-- **Nothing loads until you turn it on,** and idle links don't ping every second.
-- **Input never waits for anything else.** Mouse moves go from the OS's input hook to the network and into the other OS through the
-  native helper and `tdfast`, a Rust core.
-
-Want to see what your session uses? **General › Advanced › Engines in use** lists the input lane, the screen's and the file engine in
-use right now, and why a faster one isn't, if it isn't.
 
 </details>
 

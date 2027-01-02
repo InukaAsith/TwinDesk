@@ -39,10 +39,9 @@ connected over Bluetooth.
 Not in the normal app. The operating system keeps the login screen, the lock screen and Windows'
 UAC prompts away from normal apps.
 
-**Is Electron heavy?**
-TwinDesk uses Electron for its windows and media. Input and files run in native code and a separate
-process. With the window open and a phone connected, all of TwinDesk used about 147 MB on a MacBook
-Air ([more](../../README.md#electron)).
+**Is it heavy?**
+TwinDesk 4 has no Electron and no Node.js: it's native code, with the system's own web view for its pages. In the tray on Linux
+it takes 8.7 times less memory than TwinDesk 3.4 ([more](../../README.md#electron)).
 
 **How do I translate it?**
 See [Languages](../i18n.md). Translations are welcome as pull requests.
