@@ -17,6 +17,8 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - shell: bash
         run: |
+          set +e
+          [ ! -f tools/old-app.js ] || node tools/old-app.js # SyncJsTest talks to the old app's computer side
           cat > /tmp/log.gradle <<'G'
           allprojects { tasks.withType(Test).configureEach { testLogging { events 'started', 'passed', 'failed', 'skipped'; exceptionFormat 'full' } } }
           G
