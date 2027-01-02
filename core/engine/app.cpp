@@ -3362,6 +3362,10 @@ private:
     const char *image = getenv("APPIMAGE");
     return (image && *image) || self().rfind("/opt/", 0) == 0 || self().rfind("/usr/", 0) == 0;
   }
+  Json pictureBy(const Screens *x) const { // a computer's screen, or the window of the phone that's here
+    if (const Json e = x ? x->engine() : Json(); e) return e;
+    return isPhone() && droid().tdStream() ? Json{{"codec", ""}, {"encoder", "TdStream"}} : Json();
+  }
 #ifdef __APPLE__
   Json engines(const Json &o) const { // General › Advanced › Engines in use, while connected
     const auto c = several_ ? who(mesh_ ? mesh_->hub().selectedId() : "") : now();
@@ -3370,8 +3374,7 @@ private:
     if (const auto l = pulses_.find(c->deviceId); !c->ble && l != pulses_.end() && l->second) s.lane = l->second->load();
     const Json f = box_->engines();
     const Screens *x = screensNow();
-    const Json &out = x ? x->view()["out"] : Json();
-    return mac::engines(s, o["net"], o["net"]["lan"].s(), f["files"], f["engine"].s(), out);
+    return mac::engines(s, o["net"], o["net"]["lan"].s(), f["files"], f["engine"].s(), pictureBy(x));
   }
 #endif
   // The link's line in the log every 30 s, for a developer who asks for it.
@@ -4013,7 +4016,7 @@ private:
     engines::Session s{c->ble, c->address, std::nullopt, Lane::off()};
     if (const auto l = pulses_.find(c->deviceId); !c->ble && l != pulses_.end() && l->second) s.lane = l->second->load();
     const Json f = box_->engines();
-    return engines::view(s, o["net"], o["net"]["lan"].s(), f["files"], f["engine"].s(), several_ || !screensNow() ? Json() : screensNow()->view()["out"]);
+    return engines::view(s, o["net"], o["net"]["lan"].s(), f["files"], f["engine"].s(), pictureBy(screensNow()));
   }
   Json state() const {
     Json o = base_;

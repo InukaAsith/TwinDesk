@@ -245,6 +245,7 @@ object Ico {
     val desktops = lineIcon("desktops", "M3 4h6v5H3z M11 4h6v5h-6z M3 11h6v5H3z M11 11h6v5h-6z")
     val touch = lineIcon("touch", "M8 11V5.5a1.5 1.5 0 0 1 3 0V10l4 1.2a1.6 1.6 0 0 1 1 1.9l-.9 3.4a1 1 0 0 1-1 .8H9.5L5.6 13a1.3 1.3 0 0 1 2-1.7z M5.5 7a4 4 0 0 1 8 0")
     val keys = lineIcon("keys", "M3 5.5h6v9H3z M11 5.5h6v9h-6z M4.8 11 6 8.5 7.2 11 M14 8.5v3 M12.8 10h2.4")
+    val stats = lineIcon("stats", "M4 16v-5 M8 16V7 M12 16v-7 M16 16V4")
     val screenshot = lineIcon("screenshot", "M3 7V4h3 M14 4h3v3 M17 13v3h-3 M6 16H3v-3 M10 7.3a2.7 2.7 0 1 0 0 5.4 2.7 2.7 0 0 0 0-5.4z")
     val rotate = lineIcon("rotate", "M15.8 7.5A6.5 6.5 0 0 0 4 8 M16.5 4v3.7h-3.7 M4.2 12.5A6.5 6.5 0 0 0 16 12 M3.5 16v-3.7h3.7")
     val unlock = lineIcon("unlock", "M5 9h10v8H5z M7 9V6.5a3 3 0 0 1 5.8-1 M10 12v2")

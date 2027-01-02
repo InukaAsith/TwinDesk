@@ -30,6 +30,8 @@ Bugs from the issues and pull requests that TwinDesk 4 still had:
 - **Deck:** a slider stays where you let it go, on Android and iPhone (#686).
 - **Dragging a folder to a Mac** that has one of that name with something in it says so; the files in it stay as they are (#932).
 - **Fixes** by [@r1shabhsharma05](https://github.com/r1shabhsharma05): #991 to #1000.
+- **Engines in use** names TwinDesk 4's: TdFast for the mouse and keyboard, TdStream for a screen, a phone's too.
+- **Android, a computer's screen:** the line with its size and speed is gone from the bar. *Statistics* there shows it, and counts pictures that were left out as left out.
 - **Use USB:** an Android phone that's connected over Wi-Fi or Bluetooth while it's on a cable here has a button for it on Overview (#1010, #1011 by [@hardiksethi22](https://github.com/hardiksethi22)).
 - **Pictures in Drop and Messages** keep their shape (#1028, #1029 by [@bercedev](https://github.com/bercedev)).
 - **Mac:** Caps Lock comes home with the pointer with one device, and *Uses the whole edge* and the Flick preview with files work.

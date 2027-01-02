@@ -106,7 +106,7 @@ public:
   uint32_t loudest() { return uint32_t(sound_.peak() * 1000); }
 
   std::atomic<uint32_t> size{0}; // of the newest picture shown: width << 16 | height
-  std::atomic<uint64_t> pictures{0}, refused{0}, bytes{0}, sounds{0};
+  std::atomic<uint64_t> pictures{0}, refused{0}, bytes{0}, sounds{0}, skipped{0};
 
 private:
   // The frames in order into the decoder, as it has room: on a thread of its own.
@@ -240,7 +240,7 @@ private:
       AMediaCodecBufferInfo info;
       ssize_t i = AMediaCodec_dequeueOutputBuffer(c, &info, kWait), next = i;
       if (i >= 0) outAt_ = nowUs(), took(info);
-      while (i >= 0 && (next = AMediaCodec_dequeueOutputBuffer(c, &info, 0)) >= 0) AMediaCodec_releaseOutputBuffer(c, size_t(i), false), pictures++, i = next, took(info);
+      while (i >= 0 && (next = AMediaCodec_dequeueOutputBuffer(c, &info, 0)) >= 0) AMediaCodec_releaseOutputBuffer(c, size_t(i), false), pictures++, skipped++, i = next, took(info);
       if (i >= 0) {
         AMediaCodec_releaseOutputBuffer(c, size_t(i), true);
         pictures++;
@@ -294,12 +294,13 @@ extern "C" JNIEXPORT jlong JNICALL Java_com_twindesk_android_TdNative_open(JNIEn
 extern "C" JNIEXPORT jint JNICALL Java_com_twindesk_android_TdNative_port(JNIEnv *, jobject, jlong h) { return td::of(h)->port(); }
 extern "C" JNIEXPORT void JNICALL Java_com_twindesk_android_TdNative_surface(JNIEnv *env, jobject, jlong h, jobject s) { td::of(h)->surface(s ? ANativeWindow_fromSurface(env, s) : nullptr); }
 extern "C" JNIEXPORT void JNICALL Java_com_twindesk_android_TdNative_sound(JNIEnv *, jobject, jlong h, jboolean on) { td::of(h)->sound(on); }
-// heard (ms ago, -1: never), width, height, pictures, refused, bytes, packets of sound, how loud it was played since the last time (0 to 1000)
+// heard (ms ago, -1: never), width, height, pictures, refused, bytes, packets of sound, how loud it was played since the last time (0 to 1000),
+// pictures that weren't shown, a newer one being there
 extern "C" JNIEXPORT void JNICALL Java_com_twindesk_android_TdNative_stats(JNIEnv *env, jobject, jlong h, jlongArray out) {
   auto *v = td::of(h);
   const uint64_t heard = v->line().heard_ms;
   const uint32_t s = v->size;
-  const jlong x[8] = {heard == UINT64_MAX ? -1 : jlong(heard), jlong(s >> 16), jlong(s & 0xffff), jlong(v->pictures), jlong(v->refused), jlong(v->bytes), jlong(v->sounds), jlong(v->loudest())};
-  env->SetLongArrayRegion(out, 0, 8, x);
+  const jlong x[9] = {heard == UINT64_MAX ? -1 : jlong(heard), jlong(s >> 16), jlong(s & 0xffff), jlong(v->pictures), jlong(v->refused), jlong(v->bytes), jlong(v->sounds), jlong(v->loudest()), jlong(v->skipped)};
+  env->SetLongArrayRegion(out, 0, 9, x);
 }
 extern "C" JNIEXPORT void JNICALL Java_com_twindesk_android_TdNative_close(JNIEnv *, jobject, jlong h) { delete td::of(h); }

@@ -103,6 +103,7 @@ public:
 
   // This computer's apps on the other one (appwindows.h): a window's stream, or a menu's over it.
   int window(const Json &opts); // as Sender::start
+  Json engine() const; // what carries the picture now, ours there or theirs here: {codec, encoder}, or null
   void windowsTds(bool on) { windowsTds_ = on; } // it shows them through TdStream too
   void windowInset(int session, const Json &inset) { sender_.inset(session, inset); }
   void windowGeometry(int session, const Json &info) { sender_.windowGeometry(session, info); }

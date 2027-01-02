@@ -186,6 +186,7 @@ private fun Viewer(core: Core, host: WebHost, picture: TdPicture?, started: Bool
     val keyboard = if (Build.VERSION.SDK_INT >= 30) WindowInsets.isImeVisible else keyboardAsked
     // The keys a phone's keyboard lacks, over the picture's bottom (viewer.js); above the keyboard while that's up.
     var keysOn by remember { mutableStateOf(core.store.flag("screen.keysBar", false)) }
+    var statsOn by remember { mutableStateOf(core.store.flag("screen.stats", false)) }
     LaunchedEffect(keysOn) { host.post(msg("keys", "on" to keysOn)) }
     val density = LocalDensity.current
     val covered = if (keyboard) WindowInsets.ime.getBottom(density) else 0
@@ -266,6 +267,12 @@ private fun Viewer(core: Core, host: WebHost, picture: TdPicture?, started: Bool
             Modifier.align(Alignment.TopCenter).padding(top = 4.dp).width(72.dp).height(18.dp)
                 .clip(RoundedCornerShape(9.dp)).background(Color(0x55FFFFFF)).clickable { bar = !bar },
         )
+        // What the picture is now, while it's asked for. In a corner: touches go through it to the picture.
+        if (statsOn && s.viewing && s.videoPlaying && s.sharing) s.doctorSummary?.let {
+            Text(listOfNotNull(if (picture?.on == true) "TdStream" else "WebRTC", it, core.link.rttMs?.let { ms -> "$ms ms" }).joinToString(" · "),
+                color = Color(0xFFB9BDC6), fontSize = 11.sp,
+                modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xB3202124)).padding(horizontal = 8.dp, vertical = 4.dp))
+        }
         AnimatedVisibility(bar, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter).padding(top = 28.dp)) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(
@@ -297,6 +304,7 @@ private fun Viewer(core: Core, host: WebHost, picture: TdPicture?, started: Bool
                     BarButton(Ico.keyboard, tr("Keyboard"), keyboard) { broughtUp = false; keyboardAsked = !keyboard; s.keyboard(keyboardAsked); bar = true }
                     BarButton(Ico.keys, tr("Keys"), keysOn) { keysOn = !keysOn; core.store.setFlag("screen.keysBar", keysOn); bar = true }
                     if (padSetting) BarButton(Ico.gamepad, tr("Gamepad"), padOn) { padShown = !padOn; bar = !padShown }
+                    BarButton(Ico.stats, tr("Statistics"), statsOn) { statsOn = !statsOn; core.store.setFlag("screen.stats", statsOn); bar = true }
                     BarButton(Ico.screenshot, tr("Screenshot")) { rail.screenshot(); bar = true }
                     BarButton(Ico.rotate, if (autoRotate) tr("Auto-rotate on") else tr("Auto-rotate off"), autoRotate) {
                         rail.toggleAuto(); autoRotate = rail.autoOn; bar = true
@@ -304,13 +312,6 @@ private fun Viewer(core: Core, host: WebHost, picture: TdPicture?, started: Bool
                     }
                     BarButton(Ico.close, tr("Close")) { s.end(); close() }
                 }
-                if (s.viewing && s.videoPlaying && s.sharing) s.doctorSummary?.let {
-                    Text(it, color = Color(0xFFB9BDC6), fontSize = 11.sp,
-                        modifier = Modifier.padding(top = 4.dp, start = 8.dp, end = 8.dp)
-                            .clip(RoundedCornerShape(6.dp)).background(Color(0xE6202124))
-                            .padding(horizontal = 8.dp, vertical = 4.dp))
-                }
-
                 if (!sheetReady && s.remote && s.displays.size > 1) {
                     Row(
                         Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xE6202124)).padding(horizontal = 8.dp, vertical = 2.dp),
