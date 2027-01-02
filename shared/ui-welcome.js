@@ -325,6 +325,11 @@
   const h = (title) => el('h1', { text: t(title) });
   const say = (s, v, cls) => el('p', cls ? { class: cls, text: t(s, v) } : { text: t(s, v) });
   const go4 = (...b) => el('div', { class: 'go' }, b);
+  // The 4 on the logo, as the logo's own windows are: a colour from light to dark, a lit edge, and glass.
+  const FOUR_D = 'M33 9 10 48H58M44 31V71';
+  const FOUR_SIGN = '<svg viewBox="0 0 68 80" aria-hidden="true"><defs><linearGradient id="tw-4" gradientUnits="userSpaceOnUse" x1="10" y1="2" x2="50" y2="78"><stop offset="0" stop-color="#8fe3ff"/><stop offset=".5" stop-color="#2f8bff"/><stop offset="1" stop-color="#1b4fe0"/></linearGradient>'
+    + '<linearGradient id="tw-4e" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="80"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#9cc4ff"/></linearGradient></defs>'
+    + `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${FOUR_D}" stroke="url(#tw-4e)" stroke-width="16.5"/><path d="${FOUR_D}" stroke="url(#tw-4)" stroke-width="14"/></g></svg>`;
   // TdStream's sign, large: glass behind, and the play button in front of it.
   const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="tw-p1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cc4ff"/><stop offset="1" stop-color="#0a5bd8"/></linearGradient>'
     + '<linearGradient id="tw-p2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#c3dcff"/></linearGradient></defs>'
@@ -335,12 +340,12 @@
   // The 100 MB: TwinDesk-Setup 3.6.5 has 127.5, 4.0.0's first one 28.0 (Linux' package: 97.8 and 20.2).
   function native(step, next) {
     const sum = (n, ...words) => el('div', {}, [el('b', { text: n, 'data-literal': '' }), ...words]);
-    page(step, [h('Meet TwinDesk 4'), say('Fully native, in C++ and Rust. No Electron, no Node.js.', null, 'on'),
+    page(step, [el('h1', { class: 'meet', text: t('Meet TwinDesk 4') }), say('Fully native, in C++ and Rust. No Electron, no Node.js.', null, 'on'),
       el('div', { class: 'sums' }, [
         sum('100×', say('Up to 100 times faster than TwinDesk 3.4'),
           say('With no edge resistance, the pointer reaches the next screen in {now} ms. In 3.4 it took {was} ms.', { now: '1\u2060–\u20602', was: 150 }, 'fine')),
         sum('100 MB', say('smaller to download. On Windows it’s {now} MB, it was {was}.', { now: 28, was: 128 }))]),
-      go4(next())], el('div', { class: 'logo4' }, [el('img', { src: HERE + 'logo-own.webp', alt: '' }), el('b', { text: '4', 'data-literal': '' })]));
+      go4(next())], el('div', { class: 'logo4' }, [el('img', { src: HERE + 'logo-own.webp', alt: '' }), el('i', { html: FOUR_SIGN })]));
   }
 
   // TdStream. No other product and no times here: what docs/tdstream.md has is from one computer and a simulated network.
