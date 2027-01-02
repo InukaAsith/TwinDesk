@@ -12,7 +12,7 @@
   "Fully native C++. New engine, new protocols. No Electron, no Node.js.": "C++ کاملاً بومی. موتور جدید، پروتکل‌های جدید. بدون Electron و بدون Node.js.",
   "lower latency": "تأخیر کمتر",
   "less memory": "حافظهٔ کمتر",
-  "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).": "در مقایسه با TwinDesk 3.4. تأخیر: رسیدن نشانگر به صفحهٔ بعدی، بدون مقاومت لبه. حافظه: در سینی سیستم، Linux (RSS).",
+  "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray.": "در مقایسه با TwinDesk 3.4. تأخیر: رسیدن نشانگر به صفحهٔ بعدی، بدون مقاومت لبه. حافظه: در سینی سیستم.",
   "Encrypted UDP transport with forward error correction and no frame queue.": "انتقال UDP رمزگذاری‌شده با تصحیح خطا و بدون صف فریم.",
   "Meet TwinDesk 4": "با TwinDesk 4 آشنا شوید",
   "Powered by": "با قدرت",

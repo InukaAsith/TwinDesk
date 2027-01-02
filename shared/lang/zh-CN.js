@@ -12,7 +12,7 @@
   "Fully native C++. New engine, new protocols. No Electron, no Node.js.": "完全原生的 C++。全新引擎，全新协议。没有 Electron，没有 Node.js。",
   "lower latency": "延迟更低",
   "less memory": "内存更少",
-  "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).": "与 TwinDesk 3.4 相比。延迟：指针到达下一个屏幕，边缘阻力关闭。内存：在托盘中，Linux (RSS)。",
+  "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray.": "与 TwinDesk 3.4 相比。延迟：指针到达下一个屏幕，边缘阻力关闭。内存：在托盘中。",
   "Encrypted UDP transport with forward error correction and no frame queue.": "加密的 UDP 传输，带前向纠错，没有帧队列。",
   "Meet TwinDesk 4": "认识 TwinDesk 4",
   "Powered by": "技术支持",

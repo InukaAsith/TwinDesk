@@ -349,11 +349,11 @@
   // Native, with what was measured against 3.4.2:
   //   latency   the pointer's way over an edge: KVM_EDGE_DWELL_MS, 150 ms, and now 1.73 (native/engine/test/kvmlatency.sh, half of them), where
   //             the edge has no resistance, a new install's. Someone who keeps the old 120 px has about 30.
-  //   memory    hidden in the tray on Linux, every program's resident memory (RSS) added up: 654 MB, and now 75
+  //   memory    in the tray: 654 MB, and now about 20 (docs/benchmarks.md says how each was counted)
   function native(step, next) {
     page(step, [el('h1', { class: 'meet', text: t('Meet TwinDesk 4') }), say('Fully native C++. New engine, new protocols. No Electron, no Node.js.', null, 'on'),
-      el('div', { class: 'sums' }, [sum('85×', 'lower latency'), sum('8.7×', 'less memory')]),
-      say('Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).', null, 'fine'),
+      el('div', { class: 'sums' }, [sum('85×', 'lower latency'), sum('32×', 'less memory')]),
+      say('Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray.', null, 'fine'),
       go4(next())], el('div', { class: 'logo4', html: LOGO4 }));
   }
 

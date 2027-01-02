@@ -12,7 +12,7 @@
   "Fully native C++. New engine, new protocols. No Electron, no Node.js.": "C++ sepenuhnya native. Mesin baru, protokol baru. Tanpa Electron, tanpa Node.js.",
   "lower latency": "latensi lebih rendah",
   "less memory": "memori lebih hemat",
-  "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).": "Dibandingkan dengan TwinDesk 3.4. Latensi: penunjuk ke layar berikutnya, tanpa resistansi tepi. Memori: di baki, Linux (RSS).",
+  "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray.": "Dibandingkan dengan TwinDesk 3.4. Latensi: penunjuk ke layar berikutnya, tanpa resistansi tepi. Memori: di baki.",
   "Encrypted UDP transport with forward error correction and no frame queue.": "Transpor UDP terenkripsi dengan koreksi galat dan tanpa antrean frame.",
   "Meet TwinDesk 4": "Kenali TwinDesk 4",
   "Powered by": "Didukung oleh",

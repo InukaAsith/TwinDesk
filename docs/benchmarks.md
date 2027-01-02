@@ -60,7 +60,8 @@ own delays and losses come on top. LocalSend and others made for sending files w
 
 ## Memory
 
-Hidden in the tray on Linux, every program's resident memory added up: 75 MB, and 654 MB with TwinDesk 3.4.2. That's the **8.7×**.
+In the tray TwinDesk 4 takes about **20 MB**: each of its programs' own memory added up, 21.6 MB on Windows Server 2022 and 22.9 on 2025. TwinDesk 3.4.2
+took 654 MB, its programs' resident memory on Linux. That's the **32×**.
 
 ## Phone mirroring
 

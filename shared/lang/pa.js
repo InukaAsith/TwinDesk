@@ -12,7 +12,7 @@
   "Fully native C++. New engine, new protocols. No Electron, no Node.js.": "ਪੂਰੀ ਤਰ੍ਹਾਂ ਨੇਟਿਵ C++। ਨਵਾਂ ਇੰਜਣ, ਨਵੇਂ ਪ੍ਰੋਟੋਕੋਲ। ਨਾ Electron, ਨਾ Node.js।",
   "lower latency": "ਘੱਟ ਲੇਟੈਂਸੀ",
   "less memory": "ਘੱਟ ਮੈਮੋਰੀ",
-  "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).": "TwinDesk 3.4 ਦੇ ਮੁਕਾਬਲੇ। ਲੇਟੈਂਸੀ: ਪੁਆਇੰਟਰ ਅਗਲੀ ਸਕ੍ਰੀਨ ਤੱਕ, ਕਿਨਾਰੇ ਦਾ ਵਿਰੋਧ ਬੰਦ। ਮੈਮੋਰੀ: ਟ੍ਰੇ ਵਿੱਚ, Linux (RSS)।",
+  "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray.": "TwinDesk 3.4 ਦੇ ਮੁਕਾਬਲੇ। ਲੇਟੈਂਸੀ: ਪੁਆਇੰਟਰ ਅਗਲੀ ਸਕ੍ਰੀਨ ਤੱਕ, ਕਿਨਾਰੇ ਦਾ ਵਿਰੋਧ ਬੰਦ। ਮੈਮੋਰੀ: ਟ੍ਰੇ ਵਿੱਚ।",
   "Encrypted UDP transport with forward error correction and no frame queue.": "ਗਲਤੀ ਸੁਧਾਰ ਵਾਲਾ ਇਨਕ੍ਰਿਪਟਡ UDP ਟ੍ਰਾਂਸਪੋਰਟ, ਬਿਨਾਂ ਫਰੇਮ ਕਤਾਰ ਦੇ।",
   "Meet TwinDesk 4": "TwinDesk 4 ਨੂੰ ਮਿਲੋ",
   "Powered by": "ਤਕਨੀਕ",

@@ -40,8 +40,8 @@ Not in the normal app. The operating system keeps the login screen, the lock scr
 UAC prompts away from normal apps.
 
 **Is it heavy?**
-TwinDesk 4 has no Electron and no Node.js: it's native code, with the system's own web view for its pages. In the tray on Linux
-it takes 8.7 times less memory than TwinDesk 3.4 ([more](../../README.md#electron)).
+TwinDesk 4 has no Electron and no Node.js: it's native code, with the system's own web view for its pages. In the tray
+it takes about 20 MB, 32 times less than TwinDesk 3.4 ([more](../benchmarks.md#memory)).
 
 **How do I translate it?**
 See [Languages](../i18n.md). Translations are welcome as pull requests.

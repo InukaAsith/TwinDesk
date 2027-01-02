@@ -12,7 +12,7 @@
   "Fully native C++. New engine, new protocols. No Electron, no Node.js.": "Fully native C++. New engine, new protocols. No Electron, no Node.js.",
   "lower latency": "lower latency",
   "less memory": "less memory",
-  "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).": "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray, Linux (RSS).",
+  "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray.": "Compared with TwinDesk 3.4. Latency: pointer to the next screen, edge resistance off. Memory: in the tray.",
   "Encrypted UDP transport with forward error correction and no frame queue.": "Encrypted UDP transport with forward error correction and no frame queue.",
   "Meet TwinDesk 4": "Meet TwinDesk 4",
   "Powered by": "Powered by",
