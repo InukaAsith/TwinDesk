@@ -3594,7 +3594,7 @@ private:
       for (const Json &p : ours.list()) if (p["id"].is(id) && phone(p) && !in(tiles, id)) tiles.push(Json{{"id", id}, {"name", p["name"]}, {"os", p["os"]}, {"connected", false}, {"usb", true}});
   }
   // Several: every phone there is, and the ones that are near.
-  template <class P> bool onCable(const P &p) const { return p.os == "android" && cable_ && !cable_->cableSerial(p.deviceId).empty(); } // whichever way its session goes
+  bool cableHere(const Peer &p) const { return p.os == "android" && cable_ && !cable_->cableSerial(p.deviceId).empty(); } // whichever way its session goes
   Json phonesView() const {
     const auto c = isPhone() ? phoneNow() : std::nullopt;
     Json tiles = Json::List{}, all = Json::List{};
@@ -3610,13 +3610,13 @@ private:
       tiles.push(Json{{"id", d["id"]}, {"name", d["name"].s().empty() ? (*g)["name"] : d["name"]}, {"os", d["os"]}, {"address", d["address"]}, {"free", d["free"]}, {"connected", false}, {"tv", d["tv"].yes()}});
     }
     const Json v = ctlView(true);
-    return droid().view(Json{{"nearby", tiles}, {"connected", c ? Json{{"id", c->deviceId}, {"name", c->name}, {"os", c->os}, {"rttMs", c->rtt >= 0 ? Json(c->rtt) : Json()}, {"usb", throughCable(c->deviceId)}, {"cable", onCable(*c)}} : Json()},
+    return droid().view(Json{{"nearby", tiles}, {"connected", c ? Json{{"id", c->deviceId}, {"name", c->name}, {"os", c->os}, {"rttMs", c->rtt >= 0 ? Json(c->rtt) : Json()}, {"usb", throughCable(c->deviceId)}, {"cable", cableHere(*c)}} : Json()},
       {"connecting", connecting_}, {"message", phoneSays_}, {"activeId", c ? Json(c->deviceId) : Json()}, {"phones", all}, {"settings", settings_["phone"]}, {"ctl", v}, {"qs", v["qs"]}, {"top", v["top"] ? v["top"] : Json(Json::List{})}});
   }
   Json phoneView() const {
     if (several_) return phonesView();
     const auto c = isPhone() ? phoneNow() : std::nullopt;
-    const Json me = c ? Json{{"id", c->deviceId}, {"name", c->name}, {"os", c->os}, {"rttMs", c->rtt >= 0 ? Json(c->rtt) : Json()}, {"usb", throughCable(c->deviceId)}, {"cable", onCable(*c)}} : Json();
+    const Json me = c ? Json{{"id", c->deviceId}, {"name", c->name}, {"os", c->os}, {"rttMs", c->rtt >= 0 ? Json(c->rtt) : Json()}, {"usb", throughCable(c->deviceId)}, {"cable", cableHere(*c)}} : Json();
     Json tiles = Json::List{}, back;
     if (me) tiles.push(Json{{"id", me["id"]}, {"name", me["name"]}, {"os", me["os"]}, {"connected", true}, {"usb", me["usb"]}});
     const Json ours = guests();
