@@ -15,6 +15,36 @@ inline const char *const kCtx = R"js((native, node) => {
 
   const { say: out, told } = node.own;
 
+  // What goes to a page and comes from one may hold what JSON can't say: bytes, a date, NaN. Written as the pages' own
+  // bridge writes them (native/shell/page/bridge.js). What holds none of it goes as it is, not copied.
+  const pack = (v, deep = 0) => {
+    if (typeof v === 'number') return Number.isFinite(v) ? v : { $n: String(v) };
+    if (typeof v === 'bigint') return { $i: String(v) };
+    if (v === null || typeof v !== 'object') return v;
+    const b64 = (b) => node.require('/')('buffer').Buffer.from(b.buffer, b.byteOffset, b.byteLength).toString('base64');
+    if (ArrayBuffer.isView(v)) return { $b: b64(v) };
+    if (v instanceof ArrayBuffer) return { $b: b64(new Uint8Array(v)), a: 1 };
+    if (v instanceof Date) return { $d: v.getTime() };
+    if (typeof v.toJSON === 'function') return v;
+    if (deep > 60) throw new Error('An object could not be cloned.');
+    let to = null;
+    for (const k of Object.keys(v)) {
+      const x = pack(v[k], deep + 1);
+      if (x !== v[k]) (to = to || (Array.isArray(v) ? [...v] : { ...v }))[k] = x;
+    }
+    return to || v;
+  };
+  const unpack = (v) => {
+    if (v === null || typeof v !== 'object') return v;
+    if (typeof v.$b === 'string') { const b = new Uint8Array(node.require('/')('buffer').Buffer.from(v.$b, 'base64')); return v.a ? b.buffer : b; }
+    if (v.$u === 1) return undefined;
+    if (typeof v.$n === 'string') return Number(v.$n);
+    if (typeof v.$d === 'number') return new Date(v.$d);
+    if (typeof v.$i === 'string') return BigInt(v.$i);
+    for (const k of Object.keys(v)) v[k] = unpack(v[k]);
+    return v;
+  };
+
   // ---- the plugin ----
   let here = null; // {id, m, dir, data, system, name, me, language, received, settings, secrets, devices, no}
   let live = null, stopping = false;
@@ -36,7 +66,7 @@ inline const char *const kCtx = R"js((native, node) => {
   let app = null;
   const theApp = () => {
     if (app) return app;
-    const own = node.app({ now: (what, args) => now({ t: 'app', do: what, ...args }), ask: (what, args) => ask({ t: 'app', do: what, ...args }), tell: (what, args) => tell({ t: 'app', do: what, ...args }), here: () => here, live: () => live, log, safe, told });
+    const own = node.app({ now: (what, args) => now({ t: 'app', do: what, ...args }), ask: (what, args) => ask({ t: 'app', do: what, ...args }), tell: (what, args) => tell({ t: 'app', do: what, ...(what === 'win' && args.a === 'send' ? pack(args) : args) }), here: () => here, live: () => live, log, safe, told });
     return (app = own);
   };
 
@@ -133,10 +163,10 @@ inline const char *const kCtx = R"js((native, node) => {
     return ctx;
   }
 
-  function answer(q, p) {
+  function answer(q, p, page) {
     Promise.resolve().then(p).then((v) => {
       let t;
-      try { t = JSON.stringify({ t: 'a', q, v: v === undefined ? null : v }); } catch (_) { t = JSON.stringify({ t: 'a', q, v: null, odd: true }); }
+      try { t = JSON.stringify({ t: 'a', q, v: v === undefined ? null : page ? pack(v) : v }); } catch (_) { t = JSON.stringify({ t: 'a', q, v: null, odd: true }); }
       say(t);
     }, (e) => tell({ t: 'a', q, e: errText(e) }));
   }
@@ -196,7 +226,7 @@ inline const char *const kCtx = R"js((native, node) => {
     granted: (m) => { if (live) for (const x of [...live.onAllowed]) if (x.cap === m.cap) safe(x.fn, m.how); },
     settings: (m) => { here.settings = m.v; if (live) for (const fn of live.onSettings) safe(fn, { ...m.v }); },
     revoked: (m) => { if (live && app) app.revoked(m.dev); if (live) for (const fn of live.onRevoke) safe(fn, m.dev); },
-    call: (m) => answer(m.q, () => live.ops.get(m.op)(m.args)),
+    call: (m) => answer(m.q, () => live.ops.get(m.op)(m.args), true),
     peer: (m) => {
       const fn = live && live.peerOps.get(m.op);
       if (!fn) return m.q === undefined ? undefined : tell({ t: 'a', q: m.q, e: 'not on there' });
@@ -204,10 +234,14 @@ inline const char *const kCtx = R"js((native, node) => {
       else answer(m.q, () => fn(m.d, m.from));
     },
     draw: (m) => { const fn = live && live.pages.get(m.k); answer(m.q, () => (fn ? safe(fn) : null)); },
-    state: (m) => answer(m.q, () => (live && live.state ? safe(live.state) : null)),
+    state: (m) => answer(m.q, () => (live && live.state ? safe(live.state) : null), true),
     click: (m) => { const fn = clicks.get(m.n); clicks.delete(m.n); if (fn && live) safe(fn); },
   };
-  return (line) => { const m = JSON.parse(line), fn = HEAR[m.t]; if (fn) fn(m); };
+  return (line) => {
+    const m = JSON.parse(line), fn = HEAR[m.t];
+    if ((m.t === 'call' || m.t === 'ev') && line.includes('{"$')) { if (m.t === 'call') m.args = unpack(m.args); else m.v = unpack(m.v); }
+    if (fn) fn(m);
+  };
 })js";
 
 } // namespace td::plug

@@ -2,7 +2,8 @@
 // TwinDesk 4's package without the scripts only Node.js ran: the engine has their work in it, and no page loads them.
 //   node tools/leave-unused.js <the package's app folder> [-n]   (after join-scripts.js; -n only says which)
 // One goes only when it's a module of Node's (module.exports or require), and neither a page, nor a script that stays, nor
-// the engine or the window (native/) names it in its code. Anything in doubt stays.
+// the engine or the window (native/) names it in its code. Anything in doubt stays. So do those the twindesk command runs
+// (the plugin TwinDesk CLI, cli/offline.js): it changes the settings of a TwinDesk that isn't running with TwinDesk's own code.
 'use strict';
 
 const fs = require('fs');
@@ -23,6 +24,9 @@ const names = (text, into) => {
   for (const line of text.split('\n')) if (!/^\s*(\/\/|\*|\/\*|#)/.test(line)) for (const m of line.replace(/\s\/\/ .*$/, '').matchAll(NAME)) into.add(m[1]);
 };
 
+const COMMAND = ['shared/plugin-control.js', 'shared/plugin-services.js', 'shared/mesh-layout-api.js', 'shared/protocol.js',
+  ...['windows', 'linux'].flatMap((d) => ['settings.js', 'mesh/settings.js', 'mesh/layout-sync.js', 'pairsync.js'].map((f) => `${d}/${f}`))];
+
 function leave(app, dry) {
   const files = walk(app).filter((f) => !f.includes(`${path.sep}plugins${path.sep}`)), named = new Set();
   const scripts = files.filter((f) => f.endsWith('.js'));
@@ -38,6 +42,13 @@ function leave(app, dry) {
   for (let more = true; more;) { // one that stays keeps those it names
     more = false;
     for (const f of maybe) if (!start.has(f) && named.has(path.basename(f))) { maybe.delete(f), names(code.get(f), named), more = true; }
+  }
+  // With all they load; of plugin-services.js only what it loads as it starts: the rest is for a running app.
+  const todo = COMMAND.map((f) => path.join(app, f)), seen = new Set();
+  for (const f of todo) { // grows
+    if (seen.has(f) || !code.has(f)) continue;
+    seen.add(f), maybe.delete(f);
+    for (const line of code.get(f).split('\n')) if (/^\S/.test(line) || !f.endsWith('plugin-services.js')) for (const m of line.matchAll(/\brequire\('(\.[^']+?)(?:\.js)?'\)/g)) todo.push(path.resolve(path.dirname(f), m[1] + '.js'));
   }
   let bytes = 0;
   const gone = [...maybe].map((f) => path.relative(app, f)).sort();

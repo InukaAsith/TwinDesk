@@ -232,6 +232,7 @@ public:
     sys_ = window_->ask("hello", Json{{"name", name()}, {"pid", pid}});
     window_->send("data", Json{{"dir", data_.u8string()}});
     if (!window_->ask("lock", Json{{"name", data_.u8string()}, {"argv", args_}, {"cwd", ""}, {"data", Json()}})) return log_->handover({}), bye(0);
+    const Here here(data_);
     window_->send("theme", Json{{"v", settings_["ui"]["theme"].s()}});
 #ifdef __APPLE__ // mac/drop.js: os.homedir() and these names
     const std::string home = getenv("HOME") ? getenv("HOME") : "/";
@@ -264,6 +265,27 @@ private:
   struct Quit {
     App &a;
     ~Quit() { a.stop(); }
+  };
+
+  // What TwinDesk 3 leaves in its folder while it runs, as Chromium does: the twindesk command (a plugin) goes by it to
+  // leave the settings alone. Windows: a file held open, gone with us however we end. Else: a link named after us.
+  struct Here {
+#ifdef _WIN32
+    explicit Here(const fs::path &dir) : file(CreateFileW((dir / L"lockfile").c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_DELETE_ON_CLOSE, nullptr)) {}
+    ~Here() { if (file != INVALID_HANDLE_VALUE) CloseHandle(file); }
+    HANDLE file;
+#else
+    explicit Here(const fs::path &dir) : file(dir / "SingletonLock"), name("twindesk-" + std::to_string(getpid())) {
+      std::error_code e;
+      fs::remove(file, e), fs::create_symlink(name, file, e);
+    }
+    ~Here() {
+      std::error_code e;
+      if (fs::read_symlink(file, e) == name) fs::remove(file, e);
+    }
+    fs::path file, name;
+#endif
+    Here(const Here &) = delete;
   };
 
   static Json parsed(const fs::path &p) {
