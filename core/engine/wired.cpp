@@ -237,7 +237,9 @@ void Wired::each(std::vector<std::string> usb, size_t at) {
     }
   }
   if (p && (p->linked || clock_.now() - p->at < kRetryMs)) return each(usb, at + 1);
+  const bool fresh = !p;
   put({s, p ? p->nonce : "", clock_.now(), false, p && p->noApp});
+  if (fresh) h_.change(); // the page offers the cable
   invite(s, next);
 }
 
@@ -280,8 +282,10 @@ void Wired::invite(const std::string &serial, Then done) {
     if (r.out.find("package:") == r.out.npos) { // never taken for the phone a session is with; looked at again after a while
       h_.log(serial + ": TwinDesk isn't on it");
       Plugged p = find(serial) ? *find(serial) : Plugged{serial, "", 0, false, false};
-      p.at = clock_.now(), p.noApp = true;
-      return put(p), done("");
+      const bool news = !p.noApp;
+      p.at = clock_.now(), p.noApp = true, put(p);
+      if (news) h_.change();
+      return done("");
     }
     tcpip(serial, [this, serial, done] {
       reverse(serial, h_.port(), [this, serial, done](int port, const std::string &e) {

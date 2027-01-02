@@ -119,6 +119,7 @@ contextBridge.exposeInMainWorld('macshare', {
   setPcScreen: call('setPcScreen'),
   setPcScreenMode: call('setPcScreenMode'),
   connectPhone: call('connectPhone'),
+  connectUsb: call('connectUsb'),
   disconnectPhone: call('disconnectPhone'),
   setPhone: call('setPhone'),
   setMount: call('setMount'),

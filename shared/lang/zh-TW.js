@@ -1769,6 +1769,7 @@
   "Use apps from the other computer in their own windows.": "在獨立視窗中使用另一臺電腦上的應用程式。",
   "Use here, control there": "用本機裝置控制對方",
   "Use hotspot": "使用熱點",
+  "Use USB": "使用 USB",
   "Use several devices at once": "同時使用多臺裝置",
   "Use the phone as this computer’s touchpad, keyboard or gamepad.": "將手機用作此電腦的觸控板、鍵盤或遊戲控制器。",
   "No pop-ups, and nothing in the system’s notification center: they go in Recent only": "不彈出，也不進入系統通知中心：只出現在「最近」中",

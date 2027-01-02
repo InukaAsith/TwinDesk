@@ -1769,6 +1769,7 @@
   "Use apps from the other computer in their own windows.": "Використовуйте програми з іншого комп’ютера у окремих вікнах.",
   "Use here, control there": "Використовуй тут, керуй там",
   "Use hotspot": "Скористатися точкою доступу",
+  "Use USB": "Використати USB",
   "Use several devices at once": "Користуйтеся кількома пристроями одночасно",
   "Use the phone as this computer’s touchpad, keyboard or gamepad.": "Використовуйте телефон як тачпад, клавіатуру або геймпад для цього комп’ютера.",
   "No pop-ups, and nothing in the system’s notification center: they go in Recent only": "Жодних спливаючих вікон і нічого в центрі сповіщень системи: вони з’являються лише у списку «Останні»",

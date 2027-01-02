@@ -1757,6 +1757,7 @@
   "Use apps from the other computer in their own windows.": "השתמש באפליקציות מהמחשב האחר בחלונות משלהן.",
   "Use here, control there": "השתמש כאן, שלוט שם",
   "Use hotspot": "השתמש בנקודה חמה",
+  "Use USB": "שימוש ב-USB",
   "Use several devices at once": "השתמש במספר מכשירים בו-זמנית",
   "Use the phone as this computer’s touchpad, keyboard or gamepad.": "השתמש בטלפון כמשטח מגע, מקלדת או בקר משחק עבור מחשב זה.",
   "No pop-ups, and nothing in the system’s notification center: they go in Recent only": "ללא חלוניות קופצות וללא הופעה במרכז ההתראות של המערכת: ההתראות נשמרות תחת אחרונים בלבד",

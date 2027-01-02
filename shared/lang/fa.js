@@ -1763,6 +1763,7 @@
   "Use apps from the other computer in their own windows.": "از برنامه‌های کامپیوتر دیگر در پنجره‌های خودشان استفاده کنید.",
   "Use here, control there": "استفاده اینجا، کنترل آنجا",
   "Use hotspot": "استفاده از هات‌اسپات",
+  "Use USB": "استفاده از USB",
   "Use several devices at once": "استفاده هم‌زمان از چند دستگاه",
   "Use the phone as this computer’s touchpad, keyboard or gamepad.": "از گوشی به‌عنوان تاچ‌پد، صفحه‌کلید یا گیم‌پد این کامپیوتر استفاده کنید.",
   "No pop-ups, and nothing in the system’s notification center: they go in Recent only": "بدون پنجره بازشو و بدون نمایش در مرکز اعلان سیستم: فقط در بخش موارد اخیر قرار می‌گیرند",

@@ -1769,6 +1769,7 @@
   "Use apps from the other computer in their own windows.": "ਦੂਜੇ ਕੰਪਿਊਟਰ ਦੀਆਂ ਐਪਾਂ ਉਹਨਾਂ ਦੀਆਂ ਆਪਣੀਆਂ ਵਿੰਡੋਆਂ ਵਿੱਚ ਵਰਤੋ।",
   "Use here, control there": "ਇੱਥੇ ਵਰਤੋ, ਉੱਥੇ ਕੰਟਰੋਲ ਕਰੋ",
   "Use hotspot": "ਹੌਟਸਪੌਟ ਵਰਤੋ",
+  "Use USB": "USB ਵਰਤੋ",
   "Use several devices at once": "ਕਈ ਡਿਵਾਈਸ ਇੱਕੋ ਵੇਲੇ ਵਰਤੋ",
   "Use the phone as this computer’s touchpad, keyboard or gamepad.": "ਫ਼ੋਨ ਨੂੰ ਇਸ ਕੰਪਿਊਟਰ ਦੇ ਟੱਚਪੈਡ, ਕੀਬੋਰਡ ਜਾਂ ਗੇਮਪੈਡ ਵਜੋਂ ਵਰਤੋ।",
   "No pop-ups, and nothing in the system’s notification center: they go in Recent only": "ਕੋਈ ਪੌਪ-ਅੱਪ ਨਹੀਂ, ਅਤੇ ਸਿਸਟਮ ਦੇ ਨੋਟੀਫਿਕੇਸ਼ਨ ਸੈਂਟਰ ਵਿੱਚ ਕੁਝ ਨਹੀਂ: ਉਹ ਸਿਰਫ਼ ਹਾਲੀਆ ਵਿੱਚ ਜਾਂਦੇ ਹਨ",

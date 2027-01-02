@@ -3591,6 +3591,7 @@ private:
       for (const Json &p : ours.list()) if (p["id"].is(id) && phone(p) && !in(tiles, id)) tiles.push(Json{{"id", id}, {"name", p["name"]}, {"os", p["os"]}, {"connected", false}, {"usb", true}});
   }
   // Several: every phone there is, and the ones that are near.
+  template <class P> bool onCable(const P &p) const { return p.os == "android" && cable_ && !cable_->cableSerial(p.deviceId).empty(); } // whichever way its session goes
   Json phonesView() const {
     const auto c = isPhone() ? phoneNow() : std::nullopt;
     Json tiles = Json::List{}, all = Json::List{};
@@ -3606,13 +3607,13 @@ private:
       tiles.push(Json{{"id", d["id"]}, {"name", d["name"].s().empty() ? (*g)["name"] : d["name"]}, {"os", d["os"]}, {"address", d["address"]}, {"free", d["free"]}, {"connected", false}, {"tv", d["tv"].yes()}});
     }
     const Json v = ctlView(true);
-    return droid().view(Json{{"nearby", tiles}, {"connected", c ? Json{{"id", c->deviceId}, {"name", c->name}, {"os", c->os}, {"rttMs", c->rtt >= 0 ? Json(c->rtt) : Json()}, {"usb", throughCable(c->deviceId)}} : Json()},
+    return droid().view(Json{{"nearby", tiles}, {"connected", c ? Json{{"id", c->deviceId}, {"name", c->name}, {"os", c->os}, {"rttMs", c->rtt >= 0 ? Json(c->rtt) : Json()}, {"usb", throughCable(c->deviceId)}, {"cable", onCable(*c)}} : Json()},
       {"connecting", connecting_}, {"message", phoneSays_}, {"activeId", c ? Json(c->deviceId) : Json()}, {"phones", all}, {"settings", settings_["phone"]}, {"ctl", v}, {"qs", v["qs"]}, {"top", v["top"] ? v["top"] : Json(Json::List{})}});
   }
   Json phoneView() const {
     if (several_) return phonesView();
     const auto c = isPhone() ? phoneNow() : std::nullopt;
-    const Json me = c ? Json{{"id", c->deviceId}, {"name", c->name}, {"os", c->os}, {"rttMs", c->rtt >= 0 ? Json(c->rtt) : Json()}, {"usb", throughCable(c->deviceId)}} : Json();
+    const Json me = c ? Json{{"id", c->deviceId}, {"name", c->name}, {"os", c->os}, {"rttMs", c->rtt >= 0 ? Json(c->rtt) : Json()}, {"usb", throughCable(c->deviceId)}, {"cable", onCable(*c)}} : Json();
     Json tiles = Json::List{}, back;
     if (me) tiles.push(Json{{"id", me["id"]}, {"name", me["name"]}, {"os", me["os"]}, {"connected", true}, {"usb", me["usb"]}});
     const Json ours = guests();
@@ -4993,6 +4994,10 @@ private:
         [this](const Json &l) { if (!l.at(0).s().empty()) change("files", Json{{"receivedFolder", l.at(0)}}); });
     else if (name == "phoneAssets") return droid().assets();
     else if (phoneCall(name, args)) {}
+    else if (name == "connectUsb") { // the session onto the cable it's on, asked for by hand
+      const auto c = isPhone() ? now() : std::nullopt;
+      return Json(c && c->android() && (a.s().empty() || a.is(c->deviceId)) && cable_ && cable_->toCable(c->deviceId));
+    }
     else if (name == "connectPhone") {
       if (const Json d = seen(a.s()); d && !(now() && now()->deviceId == a.s())) invite(d);
     } else if (name == "disconnectPhone") { // it doesn't come back by itself
@@ -5155,6 +5160,11 @@ private:
       if (const LinkPtr l = hub.links().get(hub.selectedId())) l->setRoute(a.s());
     } else if (name == "disconnectPhone") { if (isPhone()) mesh_->server().releasePhone(active()); }
     else if (name == "connectPhone") connectPhone(a.s());
+    else if (name == "connectUsb") {
+      const std::string id = a.s().empty() && isPhone() ? active() : a.s();
+      const auto p = id.empty() ? std::nullopt : who(id);
+      r = p && p->os == "android" && cable_ && cable_->toCable(id);
+    }
     else if (name == "iosScreen" && named) { // a phone's screen through a cable, or the computer it's connected to
       const Json l = cable_ ? cable_->screens() : Json(Json::List{});
       std::string shown = "iPhone";
