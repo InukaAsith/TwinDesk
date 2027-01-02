@@ -2,13 +2,13 @@
   <img src=".github/assets/icon.png" width="112" alt="TwinDesk icon">
 </p>
 
-<h1 align="center"><a href="https://twindesk.org">TwinDesk 4</a></h1>
+<h1 align="center"><a href="https://www.twindesk.org/changelog/">TwinDesk 4</a></h1>
 
 <p align="center"><b>Now native on C++, with <a href="#tdstream">TdStream</a></b></p>
 
 <p align="center">
   <b>The fastest screen sharing, remote desktop, KVM and file sending. The most complete phone link. One app.</b><br>
-  Your Mac, PC, Linux box, Android phone, iPhone, tablet and TV, working as one desk.<br>
+  Your Mac, PC, Linux pc, Android phone, iPhone, tablet and TV, working as one desk.<br>
   No Electron, no account, no cloud. Free and open source.
 </p>
 
