@@ -1,9 +1,9 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // A phone's own screen over TdStream: a phone that isn't there sends pictures as Mirror.kt packs them, on a line that loses some
-// packets; engine/nativescreen.cpp takes them through the real program. take-test <tdscreen>
+// packets; engine/ownscreen.cpp takes them through the real program. take-test <tdscreen>
 #include "../../engine/crypto.h"
 #include "../../engine/js.h"
-#include "../../engine/nativescreen.h"
+#include "../../engine/ownscreen.h"
 #include "../../engine/phonetake.h"
 #include "tdstream.h"
 #include <atomic>
@@ -71,13 +71,13 @@ struct Phone {
 
 int main(int, char **argv) {
   Loop loop;
-  NativeScreens all;
+  OwnScreens all;
   Json want;
   int pictures = 0, setups = 0, wide = 0, programs = 0, closed = 0;
   double late = 0, worst = 0;
   bool began = false;
-  NativeScreen::Hooks h;
-  h.peer = [] { return std::make_optional(NativeScreen::Peer{"android", false}); };
+  OwnScreen::Hooks h;
+  h.peer = [] { return std::make_optional(OwnScreen::Peer{"android", false}); };
   std::vector<std::string> session; // phone.in's
   h.send = [&](const Json &m) { m["t"].is("phone.in") ? session.push_back(m.text()) : void(want = m); };
   h.waiting = [] {};
@@ -93,7 +93,7 @@ int main(int, char **argv) {
     programs++;
     return std::make_shared<PhoneTake>(loop, argv[1], "127.0.0.1", port, key, std::move(bytes), std::move(gone));
   };
-  auto s = std::make_unique<NativeScreen>(loop, all, NativeScreen::Options{}, h, randomHex(16));
+  auto s = std::make_unique<OwnScreen>(loop, all, OwnScreen::Options{}, h, randomHex(16));
   s->start([&](const Scrcpy::Why *e) { began = !e; });
   check(want["tds"].yes(), "the phone isn't asked for it");
 

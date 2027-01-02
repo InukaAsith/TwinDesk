@@ -15,12 +15,12 @@ Scrcpy::Hooks hooks(PhoneViews::ShowHooks h, ShowTo to, std::vector<std::string>
   };
   return s;
 }
-NativeScreen::Options options(const Json &o) {
-  NativeScreen::Options n;
+OwnScreen::Options options(const Json &o) {
+  OwnScreen::Options n;
   n.maxSize = o["maxSize"].i(), n.videoBitRate = o["videoBitRate"].i(), n.maxFps = o["maxFps"].i(), n.audio = o["audio"].yes();
   return n;
 }
-NativeScreen::Hooks hooks(PhoneViews::ShowHooks its, ShowTo to, NativeScreen::Hooks h) {
+OwnScreen::Hooks hooks(PhoneViews::ShowHooks its, ShowTo to, OwnScreen::Hooks h) {
   h.size = std::move(its.size), h.closed = std::move(its.closed), h.waiting = std::move(its.waiting), h.video = std::move(to.video);
   return h;
 }
@@ -125,7 +125,7 @@ void AwayShow::ended() { // it was still starting
   });
 }
 
-NativeShow::NativeShow(Clock &clock, NativeScreens &all, const PhoneViews::Want &want, PhoneViews::ShowHooks its, ShowTo to, NativeScreen::Hooks h)
+NativeShow::NativeShow(Clock &clock, OwnScreens &all, const PhoneViews::Want &want, PhoneViews::ShowHooks its, ShowTo to, OwnScreen::Hooks h)
     : clock_(clock), s_(clock, all, options(want.options), hooks(std::move(its), std::move(to), std::move(h)), randomHex(16)) {}
 
 void NativeShow::start(std::function<void(const Scrcpy::Why *)> done) {

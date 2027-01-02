@@ -48,7 +48,7 @@ struct RelayNet { // its requests
 
 class RelayScreen final : public PhoneShow, public Mirrored {
 public:
-  RelayScreen(Clock &clock, NativeScreens &all, const RelayMesh &mesh, const RelayNet &net, std::string host, std::string id, bool android, PhoneViews::ShowHooks h, ShowTo to, std::string secret); // secret: 32 random hex digits
+  RelayScreen(Clock &clock, OwnScreens &all, const RelayMesh &mesh, const RelayNet &net, std::string host, std::string id, bool android, PhoneViews::ShowHooks h, ShowTo to, std::string secret); // secret: 32 random hex digits
   ~RelayScreen() override;
 
   void start(std::function<void(const Scrcpy::Why *)> done) override;
@@ -108,7 +108,7 @@ public:
     std::function<void(const std::string &dev)> done; // not watched any more
     std::function<void(SharedShow &, const std::string &dev, const Json &m, const Size &)> input; // else as an iPhone's
   };
-  ScreenHost(Clock &clock, NativeScreens &all, const RelayMesh &mesh, const RelayNet &net) : clock_(clock), all_(all), mesh_(mesh), net_(net) {}
+  ScreenHost(Clock &clock, OwnScreens &all, const RelayMesh &mesh, const RelayNet &net) : clock_(clock), all_(all), mesh_(mesh), net_(net) {}
   ~ScreenHost();
   ScreenHost(const ScreenHost &) = delete;
   ScreenHost &operator=(const ScreenHost &) = delete;
@@ -148,7 +148,7 @@ private:
   void end(const V &v, const std::string &error = {});
 
   Clock &clock_;
-  NativeScreens &all_;
+  OwnScreens &all_;
   const RelayMesh &mesh_;
   const RelayNet &net_;
   std::vector<std::shared_ptr<Source>> sources_;

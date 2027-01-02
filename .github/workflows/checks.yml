@@ -371,7 +371,7 @@ jobs:
           node test/phonekvm.js out/phonekvm-test 600 $(($(date +%s) % 1000000))
           $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp program.cpp adb.cpp phoneinput.cpp phonebridge.cpp test/phonebridge.cpp -o out/phonebridge-test -lcrypto
           node test/phonebridge.js out/phonebridge-test 180 $(($(date +%s) % 1000000))
-          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp phoneinput.cpp nativescreen.cpp phoneapps.cpp test/phoneapps.cpp -o out/phoneapps-test -lcrypto
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp phoneinput.cpp ownscreen.cpp phoneapps.cpp test/phoneapps.cpp -o out/phoneapps-test -lcrypto
           node test/phoneapps.js out/phoneapps-test 150 $(($(date +%s) % 1000000))
           $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp phoneinput.cpp phonekeys.cpp phonelock.cpp apppanel.cpp phoneapps.cpp phoneview.cpp test/phoneview.cpp -o out/phoneview-test -lcrypto
           node test/phoneview.js out/phoneview-test 90 $(($(date +%s) % 1000000))
@@ -401,7 +401,7 @@ jobs:
           node test/cameras.js out/cameras-test 300 $(($(date +%s) % 1000000))
           $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all loop.cpp web.cpp places.cpp disk.cpp sockets.cpp iosnet.cpp wired.cpp test/wired.cpp -o out/wired-test -lssl -lcrypto
           node test/wired.js out/wired-test 200 $(($(date +%s) % 1000000))
-          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all iosusb.cpp phonerelay.cpp androidrelay.cpp iosmesh.cpp phonekeys.cpp nativescreen.cpp phoneinput.cpp http.cpp web.cpp loop.cpp places.cpp program.cpp disk.cpp test/iosmesh.cpp -o out/iosmesh-test -lssl -lcrypto
+          $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all iosusb.cpp phonerelay.cpp androidrelay.cpp iosmesh.cpp phonekeys.cpp ownscreen.cpp phoneinput.cpp http.cpp web.cpp loop.cpp places.cpp program.cpp disk.cpp test/iosmesh.cpp -o out/iosmesh-test -lssl -lcrypto
           node test/iosmesh.js out/iosmesh-test 100 $(($(date +%s) % 1000000))
           $CXX -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-missing-field-initializers -fsanitize=address,undefined -fno-sanitize-recover=all airplay.cpp airplaynet.cpp airplaykeys.cpp playfair.cpp sockets.cpp http.cpp web.cpp loop.cpp test/airplay.cpp -o out/airplay-test -lssl -lcrypto
           node test/airplay.js out/airplay-test 40 $(($(date +%s) % 1000000))

@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// engine/{phoneapps,nativescreen}.cpp for phoneapps.js: a question a line in, the answer out.
-#include "../nativescreen.h"
+// engine/{phoneapps,ownscreen}.cpp for phoneapps.js: a question a line in, the answer out.
+#include "../ownscreen.h"
 #include "../phoneapps.h"
 #include "../js.h"
 #include "hand.h"
@@ -16,8 +16,8 @@ int main() {
   std::optional<phoneapps::Shape> shape;
   std::list<std::function<void(const Json &)>> asked;
   bool live = true;
-  NativeScreens all;
-  std::map<int, std::unique_ptr<NativeScreen>> screens;
+  OwnScreens all;
+  std::map<int, std::unique_ptr<OwnScreen>> screens;
   std::map<int, int> streams;
   Json peer;
   const auto wh = [](std::pair<int, int> p) { return Json(Json::List{p.first, p.second}); };
@@ -75,10 +75,10 @@ int main() {
     if (what == "closeAll") all.closeAll();
     const int n = a.i();
     if (what == "open") {
-      NativeScreen::Hooks h;
-      h.peer = [&]() -> std::optional<NativeScreen::Peer> {
+      OwnScreen::Hooks h;
+      h.peer = [&]() -> std::optional<OwnScreen::Peer> {
         if (!peer) return std::nullopt;
-        return NativeScreen::Peer{peer["os"].s(), peer["transport"].is("ble")};
+        return OwnScreen::Peer{peer["os"].s(), peer["transport"].is("ble")};
       };
       h.send = [&](const Json &v) { say(Json::List{"send", v}); };
       h.airplay = [&] { return std::make_pair(peer["airplay"].s(), false); };
@@ -86,12 +86,12 @@ int main() {
       h.size = [&, n](uint32_t w, uint32_t t) { say(Json::List{n, "size", double(w), double(t)}); };
       h.video = [&, n](Scrcpy::Frame &&f) { say(Json::List{n, "video", f.config, f.key, double(f.pts), js::base64(f.data)}); };
       h.closed = [&, n](const Scrcpy::Why &w) { say(Json::List{n, "closed", w.text, w.key}); };
-      NativeScreen::Options o;
+      OwnScreen::Options o;
       o.maxSize = b["maxSize"].i(), o.videoBitRate = b["videoBitRate"].i(), o.maxFps = b["maxFps"].i();
-      screens[n] = std::make_unique<NativeScreen>(clock, all, o, std::move(h), c.s());
+      screens[n] = std::make_unique<OwnScreen>(clock, all, o, std::move(h), c.s());
       screens[n]->start([&, n](const Scrcpy::Why *w) { say(w ? Json(Json::List{n, "failed", w->text}) : Json(Json::List{n, "started"})); });
     }
-    NativeScreen *s = screens.count(n) ? screens[n].get() : nullptr;
+    OwnScreen *s = screens.count(n) ? screens[n].get() : nullptr;
     if (what == "stop") s->stop();
     if (what == "stream") {
       if (Mirrored *f = all.find(b.s())) streams[n] = f->stream([&, n] { say(Json::List{n, "dropped"}); });

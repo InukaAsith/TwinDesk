@@ -49,7 +49,7 @@ RelayNet RelayNet::real(std::shared_ptr<HttpClient> http) {
   RelayNet n;
   n.get = [http](const RelayMesh::Way &w, const std::string &key, Got g) -> std::shared_ptr<void> {
     const auto h = std::make_shared<Held>();
-    h->call = http->request(w.address, w.port, w.fp, "GET", ScreenHost::kPull, {{NativeScreens::kHeader, key}});
+    h->call = http->request(w.address, w.port, w.fp, "GET", ScreenHost::kPull, {{OwnScreens::kHeader, key}});
     HttpClient::Call &c = *h->call;
     const auto got = std::make_shared<Got>(std::move(g));
     c.onReady = [c = &c] { c->finish(); };
@@ -64,7 +64,7 @@ RelayNet RelayNet::real(std::shared_ptr<HttpClient> http) {
   };
   n.post = [http](const RelayMesh::Way &w, const std::string &key, std::function<void(bool)> over) -> std::shared_ptr<Out> {
     const auto o = std::make_shared<Posted>();
-    o->call = http->request(w.address, w.port, w.fp, "POST", NativeScreens::kPath, {{NativeScreens::kHeader, key}, {"Content-Type", "application/octet-stream"}, {"Transfer-Encoding", "chunked"}});
+    o->call = http->request(w.address, w.port, w.fp, "POST", OwnScreens::kPath, {{OwnScreens::kHeader, key}, {"Content-Type", "application/octet-stream"}, {"Transfer-Encoding", "chunked"}});
     const std::weak_ptr<Posted> weak = o;
     o->call->onReady = [weak] {
       const auto o = weak.lock();
@@ -83,7 +83,7 @@ RelayNet RelayNet::real(std::shared_ptr<HttpClient> http) {
 
 // ---- the viewer's side ----
 
-RelayScreen::RelayScreen(Clock &clock, NativeScreens &all, const RelayMesh &mesh, const RelayNet &net, std::string host, std::string id, bool android, PhoneViews::ShowHooks h, ShowTo to, std::string secret)
+RelayScreen::RelayScreen(Clock &clock, OwnScreens &all, const RelayMesh &mesh, const RelayNet &net, std::string host, std::string id, bool android, PhoneViews::ShowHooks h, ShowTo to, std::string secret)
     : Mirrored(all, std::move(secret)), clock_(clock), mesh_(mesh), net_(net), host_(std::move(host)), id_(std::move(id)), android_(android), h_(std::move(h)), to_(std::move(to)) {}
 RelayScreen::~RelayScreen() {
   over(), get_.reset();
@@ -309,7 +309,7 @@ bool ScreenHost::request(const HttpServer::AskedPtr &a) {
     bool done = false;
   };
   if (a->request.path.compare(0, std::strlen(kPull), kPull)) return false;
-  const std::string *h = a->request.header(NativeScreens::kHeader), key = h ? *h : "";
+  const std::string *h = a->request.header(OwnScreens::kHeader), key = h ? *h : "";
   if (asked(a->request.method, key) != 200) return a->answer(403), true;
   const auto out = std::make_shared<Sent>();
   out->a = a;
