@@ -57,16 +57,16 @@ The phone listens in short looks, filtered to the current token, ended by the th
 
 | State | Next look | Looks an hour | Radio on, 3 s each (the most) | About 1 s each |
 |---|---|---|---|---|
-| Near, the phone lies still | 5 min | 12 | 1 % | 0.3 % |
-| Near, weak signal, still | 120 s | 30 | 2.5 % | 0.8 % |
+| Near, the phone lies still | as picked: 1 min at first, 2, 4, 5 or 10 | 60 to 6 | 5 to 0.5 % | 1.7 to 0.2 % |
+| Near, weak signal, still | as picked, 2 min at most | 60 or 30 | 5 or 2.5 % | 1.7 or 0.8 % |
 | Near, it moves (or has no motion sensor) | 60 s | 60 | 5 % | 1.7 % |
 | Near, weak signal, it moves | 30 s | 120 | 10 % | 3.3 % |
 | Something changing, a few looks at a time | 15 s | | 20 % | 6.7 % |
 | Away for a while | 120 s | 30 | 2.5 % | (always 3 s: nothing ends it) |
-| Away for a while, still | 5 min | 12 | 1 % | (always 3 s) |
+| Away for a while, still | as picked, 2 min at least | 30 to 6 | 2.5 to 0.5 % | (always 3 s) |
 
 At an assumed 10 to 15 mA for the receiver, near and moving comes to 0.2 to 0.8 mA on average, about 0.1 to 0.4 %
-of a 4500 mAh battery in 24 connected hours, and still to a fifth of it. **Calculated, not measured on a phone.**
+of a 4500 mAh battery in 24 connected hours, and still, with 5 minutes picked, to a fifth of it. **Calculated, not measured on a phone.**
 
 Still: once nothing changes, the phone arms Android's significant motion sensor (its sensor chip has it, no permission;
 it fires once, when the phone is carried off, and wakes it). Until it fires only the computer could have moved. When it does,
@@ -76,11 +76,11 @@ sensor, never more. Samsung warned of the scans, not of what they used (#1027).
 
 There is no alarm, and the timers stand still while the phone sleeps. A wakelock is held while it looks by a scan (4 s at most), or a
 phone that fell asleep in the middle would leave the radio on. What it knew goes stale 40 s after a look was due (100 s from the last
-one while it moves, 340 s while still): unknown, so away, until the look that starts at once. Notifications held for less than 20 s by
+one while it moves; while still the minutes picked and 40 s): unknown, so away, until the look that starts at once. Notifications held for less than 20 s by
 that go as usual.
 
 Judging: near at -78 dBm (median of the look), away after two looks in a row under -86 or with nothing heard, so
-leaving is noticed in up to about 75 s from when the phone moves. If the computer is carried off and the phone stays, in up to 5 and a quarter minutes. At the desk uses the measured level minus 6 and minus 14.
+leaving is noticed in up to about 75 s from when the phone moves. If the computer is carried off and the phone stays, in up to the minutes picked and 15 s. At the desk uses the measured level minus 6 and minus 14.
 
 The computer: one helper command and one timer every 5 minutes, and one small message to the phone, while a phone asks.
 

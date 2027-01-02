@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NearTest {
-    private val room get() = NearMeter.levels("room", 0).let { NearMeter(it.first, it.second) }
+    private val room get() = NearMeter.levels("room", 0).let { NearMeter(it.first, it.second) }.apply { every = 300_000L } // 5 minutes picked
     // Looks, each when the meter says it's due, of three readings at that level (0: nothing heard); returns when the last was.
     private fun NearMeter.feed(from: Long, vararg rssi: Int): Long {
         var t = from
@@ -126,12 +126,28 @@ class NearTest {
         assertTrue("away: ${hour(0)}", hour(0) <= 20) // was 38
     }
 
+    @Test fun howOftenAStillPhoneLooksIsPicked() {
+        for (min in NearMeter.STILL_MINUTES) {
+            val m = room.apply { every = min * 60_000L }
+            val t = m.feed(0, -60, -60, -60, -60); m.still = true
+            assertEquals(min * 60_000L, m.next())
+            assertTrue(m.eval(t + min * 60_000L)) // near holds between two looks
+            val away = room.apply { every = min * 60_000L }
+            away.feed(0, 0, 0, 0, 0, 0, 0, 0, 0, 0); away.still = true
+            assertEquals("away never sooner than without the sensor", maxOf(min, 2) * 60_000L, away.next())
+        }
+        val first = NearMeter.levels("room", 0).let { NearMeter(it.first, it.second) }
+        val t = first.feed(0, -60, -60, -60, -60); first.still = true
+        assertEquals("1 minute, unless another is picked", 60_000L, first.next())
+        assertTrue(first.eval(t + 100_000)); assertFalse(first.eval(t + 100_001))
+    }
+
     @Test fun aPhoneCarriedAboutLooksNoMoreThanWithoutTheSensor() {
         for (r in listOf(-60, -82, 0)) assertTrue("$r: ${hour(r, moves = true)}", hour(r, moves = true) <= hour(r, sensor = false))
     }
 
     // Near and still; when the last look was.
-    private fun still(m: NearMeter): Long { val t = m.feed(0, -60, -60, -60, -60); assertTrue(m.settled); m.still = true; assertEquals(NearMeter.STILL_MS, m.next()); return t }
+    private fun still(m: NearMeter): Long { val t = m.feed(0, -60, -60, -60, -60); assertTrue(m.settled); m.still = true; assertEquals(300_000L, m.next()); return t }
 
     @Test fun takenAwayAfterLyingStillIsNoticedAsFastAsEver() {
         for ((rssi, why) in listOf(emptyList<Int>() to "lost", listOf(-95, -95, -95) to "far")) {

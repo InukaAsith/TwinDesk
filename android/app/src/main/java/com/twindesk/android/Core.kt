@@ -31,8 +31,8 @@ internal fun lateResumeDue(now: Long, resumeUntil: Long, lateTried: Long, busy: 
 internal fun lateResumeWindow(onNet: Boolean) = if (onNet) Proto.PHONE_GRACE_MS else 0L
 
 // How long after a failed try to return to a computer the next one is (Core.returnTick): twice as long each
-// time, to half a minute. Nobody looking (the screen off) and the computer not seen on the network: to four
-// minutes, or a phone away from home dialed it all day. A change of network starts over.
+// time, to half a minute. Nobody looking (the screen off) and the phone on another network than the computer's:
+// to four minutes, or a phone away from home dialed it all day. A change of network starts over.
 internal fun returnWait(failures: Int, slow: Boolean) = if (failures <= 0) 0L else 1000L shl failures.coerceAtMost(if (slow) 8 else 5)
 
 abstract class Feature(val core: Core) {
@@ -717,7 +717,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
         val seen = discovery.found[h.id]
         val since = android.os.SystemClock.elapsedRealtime() - returnFailed
         if (since < returnWait(returnFailures, slow = false)) return
-        if (since < returnWait(returnFailures, slow = true) && seen == null && ctx.getSystemService(android.os.PowerManager::class.java)?.isInteractive == false) return
+        if (since < returnWait(returnFailures, slow = true) && seen == null && ctx.getSystemService(android.os.PowerManager::class.java)?.isInteractive == false && Lan.reachable(listOf(h.address)).isEmpty()) return // on its own Wi-Fi never slower: with the screen off it may only not be heard
         if (seen != null && (seen.os !in RETURN_OS || !seen.rc)) return
         val gen = returnGeneration
         returnAfter = now + 5000L

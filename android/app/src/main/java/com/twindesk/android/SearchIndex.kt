@@ -256,6 +256,7 @@ object SearchIndex {
         Entry("Hold notifications while I’m away", { tr("Hold notifications while I’m away") }, "When this phone isn’t near", "General", ""),
         Entry("Screen and control only while I’m near", { tr("Screen and control only while I’m near") }, "When this phone isn’t near", "General", ""),
         Entry("How near", { tr("How near") }, "When this phone isn’t near", "General", ""),
+        Entry("How often it looks", { tr("How often it looks") }, "When this phone isn’t near", "General", ""),
         Entry("Uses a little battery", { tr("Uses a little battery") }, "When this phone isn’t near", "General", ""),
         Entry("Measure where I sit", { tr("Measure where I sit") }, "When this phone isn’t near", "General", ""),
         Entry("Now", { tr("Now") }, "When this phone isn’t near", "General", ""),

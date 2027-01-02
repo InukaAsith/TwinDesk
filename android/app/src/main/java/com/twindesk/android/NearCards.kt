@@ -39,6 +39,7 @@ fun NearCard(core: Core, v: Int) {
     val hosts = core.hosts()
     if (hosts.isEmpty()) return
     var picked by rememberSaveable { mutableStateOf("") }
+    var advanced by rememberSaveable { mutableStateOf(false) }
     val h = hosts.find { it.id == picked } ?: hosts.find { it.id == core.host?.id } ?: hosts.first()
     val n = core.nearIf // none while everything is off
     val name = h.name
@@ -68,6 +69,13 @@ fun NearCard(core: Core, v: Int) {
             })
             Chips(listOf("network" to tr("On the same network"), "room" to tr("In the same room"), "desk" to tr("At the desk")), level) { n.setLevel(h.id, it); if (it != "network" && !allowed) ask.launch(Ble.permissions()) }
             if (level != "network") MacRow(tr("Uses a little battery"), tr("It listens for {name}’s Bluetooth for a second or so, about once a minute, while connected. On the same network uses none", "name" to name))
+            if (level != "network") {
+                MacRow(tr("Advanced"), if (advanced) "" else tr("Looks every {n} min while the phone lies still", "n" to n.minutes), onClick = { advanced = !advanced })
+                if (advanced) {
+                    MacRow(tr("How often it looks"), tr("While the phone lies still. When it’s picked up it looks at once. Less often uses less battery, but if {name} is carried away, the phone notices later", "name" to name))
+                    Chips(NearMeter.STILL_MINUTES.map { "$it" to tr("{n} min", "n" to it) }, "${n.minutes}") { n.setMinutes(it.toInt()) }
+                }
+            }
             if (level == "desk") MacRow(tr("Measure where I sit"), when {
                 n.measuring -> tr("Measuring for 10 seconds. Keep the phone where it usually is")
                 n.measureFailed -> tr("Couldn’t hear {name} well enough. Try again closer to it", "name" to name)

@@ -9,8 +9,8 @@
 // session). The phone decides and enforces it (Core.onMessage and
 // Core.send ask here); the computer is told, to show it (near.state), and may lock itself (near.lock).
 // Nothing runs unless a switch is on (or the computer asked for its lock) and a session is up. By Bluetooth
-// it looks for a second or three, 15 s apart while something changes, 1 to 2 minutes when nothing does, 5
-// while the phone lies still (Android's motion sensor says when it doesn't any more, #1027),
+// it looks for a second or three, 15 s apart while something changes, 1 to 2 minutes when nothing does, and
+// as seldom as is picked (Advanced, 1 minute at first) while the phone lies still (Android's motion sensor says when it doesn't any more, #1027),
 // for that beacon alone, on its own beside Ble.kt's scan, which this never touches; a session through
 // Bluetooth is read by its own link, with no scan. No alarm: only a motion wakes a sleeping phone, and what
 // it knew goes stale. A wakelock only while it looks. What it costs: docs/phone-state.md
@@ -69,6 +69,14 @@ class Near(core: Core) : Feature(core) {
     fun screen(id: String) = core.store.flag("near.screen.$id", false)
     fun level(id: String) = core.store.prefsString("near.level.$id", "network").takeIf { it == "desk" || it == "room" } ?: "network"
     fun desk(id: String) = core.store.prefsString("near.desk.$id", "").toIntOrNull() ?: 0
+    // Minutes between two looks while the phone lies still, for every computer. It costs battery; a motion looks at once either way.
+    val minutes get() = core.store.prefsString("near.every", "").toIntOrNull()?.takeIf { it in NearMeter.STILL_MINUTES } ?: (NearMeter.STILL_MS / 60_000L).toInt()
+    fun setMinutes(n: Int) {
+        core.store.setPrefsString("near.every", "$n")
+        synchronized(this) { meter.moved(clock()); meter.every = minutes * 60_000L } // the phone is in a hand
+        main.post { look() } // the look that's due may be one of the old pace's; the next goes by the new one
+        core.changed()
+    }
     fun setHold(id: String, on: Boolean) = set(id) { core.store.setFlag("near.hold.$id", on) }
     fun setScreen(id: String, on: Boolean) = set(id) { core.store.setFlag("near.screen.$id", on) }
     fun setLevel(id: String, v: String) = set(id) { core.store.setPrefsString("near.level.$id", v) }
@@ -103,7 +111,7 @@ class Near(core: Core) : Feature(core) {
     private var askedAt = 0L
     private var running = false
     private var levels = NearMeter.levels("room", 0)
-    private val meter = NearMeter(levels.first, levels.second)
+    private val meter = NearMeter(levels.first, levels.second).apply { every = minutes * 60_000L }
     @Volatile private var hereUntil = 0L
     @Volatile private var hereAt = "" // which computer
     @Volatile var out = NearOut(false, "searching"); private set
