@@ -13,11 +13,11 @@ void shut(HANDLE &h) {
   if (h) CloseHandle(h);
   h = nullptr;
 }
-HANDLE job() { // everything we start ends with us, however we end, but for what leaves by itself: the helper's guard of the pointer
+HANDLE job() { // everything we start ends with us, however we end
   static const HANDLE j = [] {
     const HANDLE j = CreateJobObjectW(nullptr, nullptr);
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION l{};
-    l.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_BREAKAWAY_OK;
+    l.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
     if (j) SetInformationJobObject(j, JobObjectExtendedLimitInformation, &l, sizeof l);
     return j;
   }();
