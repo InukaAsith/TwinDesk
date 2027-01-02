@@ -126,6 +126,7 @@ const scenes = {
     const [, , , said] = await a;
     p.A.do('cancel', { s: 'H', id: 'mine' });
     for (const r of p.Ar) r.free();
+    await sleep(500); // what was still under way of it: the JavaScript counts that for the next one of this id
     return [said.filter((e) => e[0] === 'unsent').map((e) => e.map((x) => (typeof x === 'number' ? x > 0 && x < 60 * MB : x))) /* how much was on its way is the line's */, await b, await p.send('A', false, 'mine', 9 * MB)];
   },
   // What's selected, what isn't there.
