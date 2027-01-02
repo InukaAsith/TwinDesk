@@ -177,6 +177,11 @@ Json Screens::view() const {
   return Json{{"share", pcScreen_.view()}, {"watch", screen_.view()}, {"out", out_}, {"in", in_}, {"window", window_.shown}};
 }
 
+Json Screens::engine() const {
+  if (!out_["encoder"].s().empty()) return Json{{"codec", out_["codec"]}, {"encoder", out_["encoder"]}};
+  return in_ ? Json{{"codec", in_["codec"]}, {"encoder", watched_ ? "TdStream" : "WebRTC"}} : Json();
+}
+
 // ---- the sharer ----
 
 PcScreen::Hooks Screens::pcScreenHooks() {

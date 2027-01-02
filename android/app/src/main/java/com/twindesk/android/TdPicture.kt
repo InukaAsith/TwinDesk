@@ -26,7 +26,7 @@ object TdNative {
     external fun open(key: ByteArray, ip: String, port: Int): Long // 0: it can't
     external fun port(h: Long): Int
     external fun surface(h: Long, s: Surface?)
-    external fun stats(h: Long, out: LongArray) // ms since the other side was heard (-1: never), width, height, pictures, refused, bytes, packets of sound, how loud it was since (0..1000)
+    external fun stats(h: Long, out: LongArray) // ms since the other side was heard (-1: never), width, height, pictures, refused, bytes, packets of sound, how loud it was since (0..1000), pictures not shown (a newer one was there)
     external fun sound(h: Long, on: Boolean) // the sound that comes with it
     external fun close(h: Long)
 
@@ -59,14 +59,15 @@ class TdPicture(ctx: Context, private val post: (JSONObject) -> Unit) {
         setBackgroundColor(android.graphics.Color.BLACK)
         addView(picture, FrameLayout.LayoutParams(1, 1, Gravity.CENTER))
     }
-    private var handle = 0L
+    @Volatile private var handle = 0L
+    val on get() = handle != 0L
     private var session = 0
     private var failed: ((String) -> Unit)? = null
     private var since = 0L
     private var up = false
     private var w = 0
     private var h = 0
-    private val said = LongArray(8)
+    private val said = LongArray(9)
     private var statsAt = 0L
     private var loudest = 0L
     var loud = 0L // how loud the sound with it was lately, 0..1000
@@ -149,7 +150,7 @@ class TdPicture(ctx: Context, private val post: (JSONObject) -> Unit) {
         if (w > 0 && now - statsAt >= 1000) {
             statsAt = now
             loud = loudest; loudest = 0
-            post(msg("tds.stats", "session" to session, "at" to now, "pictures" to said[3], "refused" to said[4], "bytes" to said[5]))
+            post(msg("tds.stats", "session" to session, "at" to now, "pictures" to said[3] - said[8], "refused" to said[4] + said[8], "bytes" to said[5]))
         }
         main.postDelayed(tick, if (w > 0) 250 else 50)
     }

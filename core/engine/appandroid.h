@@ -91,6 +91,7 @@ public:
   void notified(const Json &m); // a notification of its was clicked: {app, appName}
   Json view(Json o) const; // the phone's part of the page's state
   Json brief(Json o) const; // a line of it, for a list of phones
+  bool tdStream() const; // a window of its is open, with its picture over TdStream
   bool drivable() const { return drivable_; } // the mouse can go there now
   std::string ready() const; // its serial while wireless debugging or the cable reaches it, or ""
   void shell(const std::string &line, int ms, Adb::Done done); // through that

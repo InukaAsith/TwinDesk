@@ -250,6 +250,7 @@ struct AppAndroid::Window final : PhoneWindow {
   struct Stream { // its picture and sound, on the thread for them
     std::function<void(const char *, const Json &)> tell; // none: its page isn't there yet
     std::vector<std::pair<const char *, Json>> early;
+    std::atomic<bool> tds{false}; // its picture comes over TdStream
     std::unique_ptr<PhonePicture> iphone; // … and an iPhone's on its way there
     void operator()(const char *what, Json m) { tell ? tell(what, m) : void(early.size() < 2000 ? early.emplace_back(what, std::move(m)) : early.back()); }
   };
@@ -713,7 +714,10 @@ std::shared_ptr<PhoneShow> AppAndroid::show(int id, const PhoneViews::Want &w, P
   const auto to = [its = std::weak_ptr<Window::Stream>(x == windows_.end() ? nullptr : x->second->stream)](const char *what, Json m) {
     if (const auto s = its.lock()) (*s)(what, std::move(m));
   };
-  const auto by = [to] { to("phoneview:status", Json{{"tds", true}}); }; // its picture comes over TdStream
+  const auto by = [to, its = std::weak_ptr<Window::Stream>(x == windows_.end() ? nullptr : x->second->stream)] { // its picture comes over TdStream
+    if (const auto s = its.lock()) s->tds = true;
+    to("phoneview:status", Json{{"tds", true}});
+  };
   const auto picture = [to](Scrcpy::Frame &&f) { to("phoneview:video", Json{{"config", f.config}, {"key", f.key}, {"pts", double(f.pts)}, {"data", bytes(f.data)}}); };
   if (w.kind == "native") {
     ShowTo t;
@@ -784,6 +788,10 @@ std::shared_ptr<PhoneShow> AppAndroid::relayed(PhoneViews::ShowHooks h, ShowTo t
     return t;
   };
   return std::make_shared<AwayShow>(*shared_->shows, w, std::move(h), make, relays(*adb_, p_.app));
+}
+
+bool AppAndroid::tdStream() const {
+  return std::any_of(windows_.begin(), windows_.end(), [](const auto &x) { return x.second && x.second->stream->tds; });
 }
 
 void AppAndroid::changed() {
