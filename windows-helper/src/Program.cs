@@ -154,9 +154,34 @@ namespace MacShare
             string pid = Process.GetCurrentProcess().Id.ToString();
             // The small program that only does this (guard\guard.cpp); this one where it isn't there or can't run.
             string small = Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "twindesk-cursor.exe");
-            if (File.Exists(small) && Launch(small, pid)) return;
+            if (File.Exists(small) && (LaunchPlain(small, pid) || Launch(small, pid))) return;
             Launch(Application.ExecutablePath, "--cursor-guard " + pid); // without a ready guard HideCursor leaves the pointer visible
         }
+
+        // Without ShellExecute, which leaves 2 MB of Windows' shell in here for good. It inherits no handles either, and is out of
+        // the app's job when that lets it: the guard has to outlive an app that is killed.
+        static bool LaunchPlain(string file, string args)
+        {
+            foreach (uint apart in new uint[] { 0x01000000 /* CREATE_BREAKAWAY_FROM_JOB */, 0 })
+            {
+                STARTUPINFO si = new STARTUPINFO();
+                si.cb = Marshal.SizeOf(typeof(STARTUPINFO));
+                PROCESS_INFORMATION pi;
+                if (!CreateProcessW(file, new StringBuilder("\"" + file + "\" " + args), IntPtr.Zero, IntPtr.Zero, false, apart, IntPtr.Zero, null, ref si, out pi)) continue;
+                CloseHandle(pi.thread);
+                CloseHandle(pi.process);
+                return true;
+            }
+            return false;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        struct STARTUPINFO { public int cb; public IntPtr a, b, c; public int x, y, w, h, cw, ch, fill, flags; public short show, n; public IntPtr d, e, f, g; }
+        [StructLayout(LayoutKind.Sequential)]
+        struct PROCESS_INFORMATION { public IntPtr process, thread; public int pid, tid; }
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern bool CreateProcessW(string file, StringBuilder line, IntPtr a, IntPtr b, bool inherit, uint flags, IntPtr env, string dir, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
+        [DllImport("kernel32.dll")]
+        static extern bool CloseHandle(IntPtr h);
 
         static bool Launch(string file, string args)
         {
