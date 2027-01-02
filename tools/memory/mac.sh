@@ -25,3 +25,4 @@ echo '== the files'; du -sm "$APP"; find "$APP" -type f -size +700k -exec ls -l 
 
 
 
+
