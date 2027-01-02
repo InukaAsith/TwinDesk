@@ -73,6 +73,12 @@ public:
   HRESULT STDMETHODCALLTYPE put_HasAuthorityComponent(BOOL) override { return S_OK; }
 };
 
+// Where the browser keeps its things. One that won't start there (the folder is another browser's, started as administrator or with other
+// options, or it's spoilt) gets the next: a second folder, and last a new one of its own with hardly any options. 0: as always.
+constexpr int kPlaces = 3;
+int gPlace = 0;
+HRESULT gWhy = S_OK; // why the last one didn't
+
 class Options final : public ICoreWebView2EnvironmentOptions, public ICoreWebView2EnvironmentOptions4 {
 public:
   HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void **to) override {
@@ -92,6 +98,7 @@ public:
   HRESULT STDMETHODCALLTYPE get_AdditionalBrowserArguments(LPWSTR *v) override {
     // The browser's name for a monitor: "Entire screen" where there's one, else they're numbered.
     const std::wstring screen = GetSystemMetrics(SM_CMONITORS) > 1 ? L"Screen 1" : L"Entire screen";
+    if (gPlace == kPlaces - 1) return give(v, L"--allow-file-access-from-files --autoplay-policy=no-user-gesture-required --disable-gpu --no-first-run");
     // As Electron has them: a page of ours that isn't seen goes on, sound starts by itself, and file: pages read their folder.
     return give(v, (L"--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows "
                    L"--autoplay-policy=no-user-gesture-required --allow-file-access-from-files --disable-features=msSmartScreenProtection,CalculateNativeWinOcclusion,msWebOOUI,msPdfOOUI,GetDisplayMediaRequiresUserActivation,WebRtcHideLocalIpsWithMdns "
@@ -113,24 +120,33 @@ ComPtr<ICoreWebView2Environment> gBrowser;
 bool gAsked = false;
 std::vector<std::function<void()>> gWaiting;
 
-void started(ICoreWebView2Environment *e, HRESULT r) {
+void nobody() { // no window of ours can show its page: said once, with what Windows says of it
+  static bool told = false;
+  if (std::exchange(told, true) || GetEnvironmentVariableW(L"TWINDESK_SHELL_QUIET", nullptr, 0)) return;
+  std::thread([why = gWhy] {
+    wchar_t t[400];
+    swprintf(t, 400, L"TwinDesk couldn't start Microsoft Edge WebView2, which shows its window (%08lx). Restarting the computer may help. Windows 11 has WebView2; for Windows 10 it's free from Microsoft.", static_cast<unsigned long>(why));
+    MessageBoxW(nullptr, t, L"TwinDesk", MB_ICONERROR);
+  }).detach();
+}
+
+void ask(Shell &shell);
+
+void started(Shell &shell, int place, ICoreWebView2Environment *e, HRESULT r) {
   gBrowser = e, gAsked = false;
   if (!e) {
-    fprintf(stderr, "[shell] WebView2 didn't start (%08lx)\n", static_cast<unsigned long>(r));
-    static bool told = false;
-    if (!told && !GetEnvironmentVariableW(L"TWINDESK_SHELL_QUIET", nullptr, 0))
-      std::thread([] { MessageBoxW(nullptr, L"TwinDesk needs Microsoft Edge WebView2 to show its window. Windows 11 has it; for Windows 10 it's free from Microsoft.", L"TwinDesk", MB_ICONERROR); }).detach();
-    told = true;
+    fprintf(stderr, "[shell] WebView2 didn't start (%08lx), place %d\n", static_cast<unsigned long>(r), place);
+    gWhy = r;
+    if (gPlace == place && place + 1 < kPlaces) ++gPlace;
+    if (gPlace != place) return ask(shell);
+    nobody();
   }
   const auto l = std::move(gWaiting);
   gWaiting.clear();
   for (const auto &fn : l) fn();
 }
 
-void browser(Shell &shell, std::function<void()> then) {
-  if (gBrowser) return then();
-  gWaiting.push_back(std::move(then));
-  if (gAsked) return;
+void ask(Shell &shell) {
   gAsked = true;
   std::string dir = shell.dataDir;
   if (dir.empty()) {
@@ -139,10 +155,22 @@ void browser(Shell &shell, std::function<void()> then) {
     dir = t.str() + "\\" + shell.name;
   }
   dir += "\\WebView";
+  if (gPlace == 1) dir += " 2";
+  if (gPlace == 2) {
+    wchar_t t[MAX_PATH + 1] = L"";
+    GetTempPathW(MAX_PATH, t);
+    dir = narrow(t) + "TwinDesk WebView " + std::to_string(GetCurrentProcessId());
+  }
   SHCreateDirectoryExW(nullptr, wide(dir).c_str(), nullptr);
   static Options options;
-  const HRESULT r = CreateCoreWebView2EnvironmentWithOptions(nullptr, wide(dir).c_str(), &options, call<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler, HRESULT, ICoreWebView2Environment *>([](HRESULT r, ICoreWebView2Environment *e) { started(e, r); }).Get());
-  if (FAILED(r)) shell.post([r] { started(nullptr, r); });
+  const HRESULT r = CreateCoreWebView2EnvironmentWithOptions(nullptr, wide(dir).c_str(), &options, call<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler, HRESULT, ICoreWebView2Environment *>([&shell, place = gPlace](HRESULT r, ICoreWebView2Environment *e) { started(shell, place, e, r); }).Get());
+  if (FAILED(r)) shell.post([&shell, place = gPlace, r] { started(shell, place, nullptr, r); });
+}
+
+void browser(Shell &shell, std::function<void()> then) {
+  if (gBrowser) return then();
+  gWaiting.push_back(std::move(then));
+  if (!gAsked) ask(shell);
 }
 
 COLORREF colour(const std::string &s, BYTE *alpha = nullptr) { // #rrggbb, #rgb, or Electron's #aarrggbb
@@ -623,9 +651,16 @@ void Window::set(const std::string &k, const Json &v) {
   }
 }
 
+namespace {
+std::string none() {
+  char b[40];
+  return snprintf(b, sizeof b, "no WebView2 (%08lx)", static_cast<unsigned long>(gWhy)), b;
+}
+} // namespace
+
 void Window::on(const std::string &op, const Json &m, Json &out) {
   if (!ready_ && (op == "win.load" || op == "win.eval")) { // what to say if there's never a page
-    auto no = [this, load_ = op == "win.load", url = m["url"].s(), id = m["i"]] { load_ ? (load("start", url), load("fail", url, "no WebView2")) : shell_.engine->failed(id, "no WebView2"); };
+    auto no = [this, load_ = op == "win.load", url = m["url"].s(), id = m["i"]] { load_ ? (load("start", url), load("fail", url, none())) : shell_.engine->failed(id, none()); };
     if (none_) return no();
     refuse_.push_back(std::move(no));
   }
@@ -675,6 +710,7 @@ void Window::make() {
     const auto a = alive.lock();
     if (!a || !*a) return;
     if (!gBrowser) return none_ = true, ready();
+    place_ = gPlace;
     const auto then = call<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler, HRESULT, ICoreWebView2Controller *>([this, alive](HRESULT r, ICoreWebView2Controller *c) {
       const auto a = alive.lock();
       if (!a || !*a) return void(c ? c->Close() : S_OK);
@@ -700,8 +736,13 @@ void Window::make() {
 void Window::again(HRESULT why) {
   if (!win_) return; // its parent took it along
   fprintf(stderr, "[shell] a page didn't start (%08lx)\n", static_cast<unsigned long>(why));
-  if (++tries_ > 6) return none_ = true, ready();
-  SetTimer(win_, kAgain, UINT(40 * tries_), nullptr);
+  gWhy = why;
+  if (place_ != gPlace) tries_ = 0; // another window of ours went on already
+  else if (++tries_ > 6) { // not just ending, then
+    if (gPlace + 1 >= kPlaces) return nobody(), none_ = true, ready();
+    ++gPlace, tries_ = 0;
+  }
+  SetTimer(win_, kAgain, UINT(40 * (tries_ + 1)), nullptr);
 }
 
 void Window::made(ICoreWebView2Controller *c) {
