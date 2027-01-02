@@ -221,7 +221,21 @@ async function main() {
       },
     },
   });
+  if (RELEASE && ARCH === 'arm64') await ownRuntime(path.join(LIN, 'dist', `${FULL_KVM ? 'TwinDesk-FullKVM-' : 'TwinDesk-'}${VERSION}-arm64.AppImage`));
   console.log('Done: ' + path.join(LIN, 'dist'));
+}
+
+// electron-builder's ARM AppImage starts only where zlib's development files are (it asks for `libz.so`): AppImage's own runtime, which
+// needs nothing of the system, goes in its place.
+async function ownRuntime(file) {
+  const url = 'https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-aarch64';
+  const r = await fetch(url);
+  const head = Buffer.from(await r.arrayBuffer());
+  if (require('crypto').createHash('sha256').update(head).digest('hex') !== '00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444') throw new Error('Not the AppImage runtime: ' + url);
+  const all = fs.readFileSync(file);
+  const at = Number(all.readBigUInt64LE(0x28)) + all.readUInt16LE(0x3a) * all.readUInt16LE(0x3c); // where the ELF program ends, its files begin
+  if (all.toString('latin1', at, at + 4) !== 'hsqs') throw new Error('No files after the runtime of ' + file);
+  fs.writeFileSync(file, Buffer.concat([head, all.subarray(at)]));
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });
