@@ -12,7 +12,7 @@ const until = async (what, fn, ms = 8000) => { for (const end = Date.now() + ms;
 let hand = null, answered = null;
 if (WIN) {
   hand = cp.spawn('powershell', ['-NoProfile', '-Command', '-'], { stdio: ['pipe', 'pipe', 'inherit'] });
-  hand.stdout.on('data', (d) => { if (/done/.test(d) && answered) answered(); });
+  hand.stdout.on('data', (d) => { for (const l of String(d).split('\n')) if (/^at /.test(l)) console.log('     ' + l.trim()); if (/done/.test(d) && answered) answered(); });
   hand.stdin.write(`Add-Type -Name U -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, int d, UIntPtr e); [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern int GetSystemMetrics(int n);'\n`);
 }
 const does = (lin, win) => (WIN ? new Promise((ok) => { answered = ok; hand.stdin.write(win + "\n'done'\n"); }) : new Promise((ok) => cp.execFile('xdotool', lin, () => ok())));
@@ -43,7 +43,7 @@ const pasteKeys = () => does(['key', 'ctrl+alt+v'], '17,18,86|%{[W.U]::keybd_eve
     send({ t: 'phone.info', model: 'Tab', battery: 80, display: { w: 1200, h: 1920, rot: 0, dpi: 240 }, caps: [] });
     await until('its crossing', () => /The crossing: ready/.test(log));
     await sleep(1000);
-    const over = async () => { const n = heard.length; await middle(); for (let k = 0; k < 80 && !at(n, (m) => m.t === 'phone.pointer' && m.on) && !at(n, (m) => m.t === 'phone.input.ask'); k++) await move(40, 0), await sleep(8); return n; };
+    const over = async () => { const n = heard.length; await middle(); for (let k = 0; k < 80 && !at(n, (m) => m.t === 'phone.pointer' && m.on) && !at(n, (m) => m.t === 'phone.input.ask'); k++) await move(40, 0), await sleep(8); await does([], "Add-Type -AssemblyName System.Windows.Forms; 'at ' + [System.Windows.Forms.Cursor]::Position + ' of ' + [System.Windows.Forms.Screen]::PrimaryScreen.Bounds + ' ' + (Get-Process | ?{$_.Name -match 'win|desk|td|guard'} | %{$_.Name + ':' + $_.Id + ':' + $_.MainWindowTitle}) -join ','"); return n; };
     const step = async (what, fn) => { const t = Date.now(); try { const x = await fn(); console.log(`ok   ${what}, ${x || `${Date.now() - t} ms`}`); } catch (e) { bad++; console.log(`FAIL ${what}: ${e.message}`); } };
     await step('without leave there it’s asked for', async () => { const n = await over(); await until('asked', () => at(n, (m) => m.t === 'phone.input.ask')); if (at(n, (m) => m.t === 'phone.pointer' && m.on)) throw new Error('it went over'); });
     await sleep(300), await middle(), await sleep(200); // off the edge: its last push there crossed already, now and then, just as the leave came
