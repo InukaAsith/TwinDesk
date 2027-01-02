@@ -4,10 +4,12 @@
 
 <h1 align="center"><a href="https://twindesk.org">TwinDesk 4</a></h1>
 
+<p align="center"><b>Now native on C++, with <a href="#tdstream">TdStream</a></b></p>
+
 <p align="center">
   <b>The fastest screen sharing, remote desktop, KVM and file sending. The most complete phone link. One app.</b><br>
   Your Mac, PC, Linux box, Android phone, iPhone, tablet and TV, working as one desk.<br>
-  Rebuilt in native code with engines of our own. No Electron, no account, no cloud. Free and open source.
+  No Electron, no account, no cloud. Free and open source.
 </p>
 
 <p align="center">
@@ -67,6 +69,7 @@
 
 <p align="center">
   <img alt="Version" src="https://img.shields.io/github/v/release/InukaAsith/TwinDesk?label=version&color=4b8bff">
+  <a href="#electron"><img alt="Native C++" src="https://img.shields.io/badge/native-C%2B%2B-00599C?logo=cplusplus&logoColor=white"></a>
   <img alt="macOS 13+" src="https://img.shields.io/badge/macOS-13%2B-black">
   <img alt="Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4">
   <img alt="Linux X11 and Wayland" src="https://img.shields.io/badge/Linux-X11%20%7C%20Wayland-f0a30a">
